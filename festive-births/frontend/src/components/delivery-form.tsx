@@ -37,6 +37,9 @@ function ageOn(dob: string, on: string): number | null {
   return d.getFullYear() - b.getFullYear() - (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate()) ? 1 : 0)
 }
 
+/** Babies born before arrival (BBA) are always recorded as this mode of delivery. */
+const BBA_BIRTH_MODE = "Normal Vertex"
+
 export function DeliveryForm({ initial }: { initial?: Delivery }) {
   const router = useRouter()
   const { user } = useAuth()
@@ -233,12 +236,17 @@ export function DeliveryForm({ initial }: { initial?: Delivery }) {
               <Field label="Time of delivery" error={err("delivery_time")} hint={derivedSlot && `Time slot: ${derivedSlot}`}>
                 <Input type="time" value={f.delivery_time} aria-invalid={!!err("delivery_time")} onChange={(e) => set("delivery_time", e.target.value)} />
               </Field>
-              <Field label="Mode of delivery" error={err("birth_mode")}>
+              <Field
+                label="Mode of delivery"
+                error={err("birth_mode")}
+                hint={f.born_before_arrival ? "BBA deliveries are always Normal Vertex." : undefined}
+              >
                 <NativeSelect
                   value={f.birth_mode}
                   placeholder="Select mode"
                   options={meta?.birth_modes ?? []}
                   aria-invalid={!!err("birth_mode")}
+                  disabled={f.born_before_arrival && f.birth_mode === BBA_BIRTH_MODE}
                   onChange={(e) => set("birth_mode", e.target.value)}
                 />
               </Field>
@@ -251,7 +259,13 @@ export function DeliveryForm({ initial }: { initial?: Delivery }) {
                 </Field>
               </div>
               <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3">
-                <Checkbox checked={f.born_before_arrival} onCheckedChange={(v) => set("born_before_arrival", !!v)} />
+                <Checkbox
+                  checked={f.born_before_arrival}
+                  onCheckedChange={(v) =>
+                    // A BBA is by definition a Normal Vertex delivery; the API enforces this too.
+                    setF((s) => ({ ...s, born_before_arrival: !!v, birth_mode: v ? BBA_BIRTH_MODE : s.birth_mode }))
+                  }
+                />
                 Born before arrival (BBA)
               </label>
             </CardContent>

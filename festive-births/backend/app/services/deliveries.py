@@ -9,6 +9,7 @@ from ..models import Baby, Delivery, Role, User
 from ..schemas import BIRTH_MODES, TIME_SLOTS, BabyOut, DeliveryIn, DeliveryOut
 
 MIN_MOTHER_AGE, MAX_MOTHER_AGE = 10, 65
+BBA_BIRTH_MODE = "Normal Vertex"
 
 
 class FieldErrors(Exception):
@@ -79,6 +80,15 @@ def clean_delivery(payload: DeliveryIn, user: User, db: Session, existing_id: in
                 errors[f] = "This field is required when reporting a birth."
         if payload.delivery_time:
             data["time_slot"] = time_slot_for(payload.delivery_time)
+        # A baby born before arrival at the facility is by definition a normal vertex delivery:
+        # a BBA recorded as caesarean, vacuum, forceps or breech is a capture mistake.
+        if payload.born_before_arrival:
+            if not payload.birth_mode:
+                data["birth_mode"] = BBA_BIRTH_MODE
+                errors.pop("birth_mode", None)
+            elif payload.birth_mode != BBA_BIRTH_MODE:
+                errors["birth_mode"] = (f"A born-before-arrival (BBA) delivery must be {BBA_BIRTH_MODE}. "
+                                        "Change the mode of delivery or untick BBA.")
         if payload.birth_mode and payload.birth_mode not in BIRTH_MODES:
             errors["birth_mode"] = "Unknown birth mode."
         if payload.mother_dob:

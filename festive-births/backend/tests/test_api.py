@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -370,3 +371,37 @@ def test_reporting_compliance_per_time_slot(client):
     login(client, "22222222")
     r = client.get("/api/dashboard/reporting", params={"district": "OR Tambo DM"}).json()
     assert [d["name"] for d in r["districts"]] == ["Amathole DM"]  # forced to own district
+
+
+# ------------------------------------------------------------------ BBA = Normal Vertex
+BBA_DELIVERY = {"report_date": "2026-12-25", "delivery_time": "03:40", "mother_name": "Nomsa",
+                "mother_surname": "Dlamini", "mother_dob": "1998-06-11", "born_before_arrival": True,
+                "babies": [{"gender": "Male", "weight": 3000}]}
+
+
+@pytest.mark.parametrize("mode", ["Caesarean section Elective", "Caesarean section Emergency", "Vacuum",
+                                  "Forceps", "Vaginal Breech"])
+def test_bba_rejects_any_mode_other_than_normal_vertex(client, mode):
+    make_user("12345678", Role.user, **FACILITY)
+    login(client, "12345678")
+    r = client.post("/api/deliveries", json={**BBA_DELIVERY, "birth_mode": mode})
+    assert r.status_code == 422
+    assert "Normal Vertex" in r.json()["detail"]["field_errors"]["birth_mode"]
+
+
+def test_bba_accepts_normal_vertex_and_defaults_to_it(client):
+    make_user("12345678", Role.user, **FACILITY)
+    login(client, "12345678")
+    r = client.post("/api/deliveries", json={**BBA_DELIVERY, "birth_mode": "Normal Vertex"})
+    assert r.status_code == 201 and r.json()["birth_mode"] == "Normal Vertex"
+    r = client.post("/api/deliveries", json=BBA_DELIVERY)  # no mode given
+    assert r.status_code == 201 and r.json()["birth_mode"] == "Normal Vertex"
+
+
+def test_bba_rule_applies_when_editing(client):
+    make_user("12345678", Role.user, **FACILITY)
+    login(client, "12345678")
+    d = client.post("/api/deliveries", json={**BBA_DELIVERY, "born_before_arrival": False,
+                                             "birth_mode": "Vacuum"}).json()
+    r = client.put(f"/api/deliveries/{d['id']}", json={**BBA_DELIVERY, "birth_mode": "Vacuum"})
+    assert r.status_code == 422 and "birth_mode" in r.json()["detail"]["field_errors"]
