@@ -153,7 +153,7 @@ def _legend() -> Table:
         [Paragraph("HOW TO FILL IN THE REGISTER", S["label"])],
         [Paragraph(f"<b>Mode of delivery:</b> {modes}", S["small"])],
         [Paragraph("<b>Sex:</b> M = male, F = female  ·  <b>BBA:</b> Y = born before arrival, N = born at facility. "
-                   "A BBA is always mode NV (Normal Vertex)",
+                   "A BBA can only be mode NV (Normal Vertex) or VB (Vaginal Breech)",
                    S["small"])],
         [Paragraph("<b>Weight:</b> in grams, e.g. 3200  ·  <b>Time:</b> 24-hour clock, e.g. 14:35  ·  "
                    "<b>Date of birth:</b> dd/mm/yyyy", S["small"])],
@@ -399,7 +399,7 @@ def _birth_slip(*, district, local_municipality, facility, report_date, report_d
                 value_h=9 * mm),
         Spacer(1, gap),
         _fields([("Mode of delivery (tick one)", mode_rows),
-                 ("Born before arrival (BBA = normal vertex)",
+                 ("Born before arrival (only normal vertex or breech)",
                   _ticks([("Yes", False), ("No", False)], gap=4 * mm, style="cell_b"))],
                 [W * 0.76, W * 0.24], value_h=12 * mm),
         Spacer(1, gap),

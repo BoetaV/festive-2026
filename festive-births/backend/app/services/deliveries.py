@@ -9,7 +9,7 @@ from ..models import Baby, Delivery, Role, User
 from ..schemas import BIRTH_MODES, TIME_SLOTS, BabyOut, DeliveryIn, DeliveryOut
 
 MIN_MOTHER_AGE, MAX_MOTHER_AGE = 10, 65
-BBA_BIRTH_MODE = "Normal Vertex"
+BBA_BIRTH_MODES = ("Normal Vertex", "Vaginal Breech")  # the only modes possible for a born-before-arrival
 
 
 class FieldErrors(Exception):
@@ -80,15 +80,11 @@ def clean_delivery(payload: DeliveryIn, user: User, db: Session, existing_id: in
                 errors[f] = "This field is required when reporting a birth."
         if payload.delivery_time:
             data["time_slot"] = time_slot_for(payload.delivery_time)
-        # A baby born before arrival at the facility is by definition a normal vertex delivery:
-        # a BBA recorded as caesarean, vacuum, forceps or breech is a capture mistake.
-        if payload.born_before_arrival:
-            if not payload.birth_mode:
-                data["birth_mode"] = BBA_BIRTH_MODE
-                errors.pop("birth_mode", None)
-            elif payload.birth_mode != BBA_BIRTH_MODE:
-                errors["birth_mode"] = (f"A born-before-arrival (BBA) delivery must be {BBA_BIRTH_MODE}. "
-                                        "Change the mode of delivery or untick BBA.")
+        # A baby born before arrival at the facility can only be a spontaneous vaginal birth
+        # (vertex or breech): a BBA recorded as caesarean, vacuum or forceps is a capture mistake.
+        if payload.born_before_arrival and payload.birth_mode and payload.birth_mode not in BBA_BIRTH_MODES:
+            errors["birth_mode"] = ("A born-before-arrival (BBA) delivery must be "
+                                    f"{' or '.join(BBA_BIRTH_MODES)}. Change the mode of delivery or untick BBA.")
         if payload.birth_mode and payload.birth_mode not in BIRTH_MODES:
             errors["birth_mode"] = "Unknown birth mode."
         if payload.mother_dob:
@@ -97,8 +93,8 @@ def clean_delivery(payload: DeliveryIn, user: User, db: Session, existing_id: in
                 errors["mother_dob"] = (
                     f"Mother's age must be between {MIN_MOTHER_AGE} and {MAX_MOTHER_AGE}. Calculated age is {age}."
                 )
-        if payload.gravidity is not None and payload.parity is not None and payload.parity > payload.gravidity:
-            errors["parity"] = "Parity cannot exceed gravidity."
+        # No parity <= gravidity check: parity counts births, so a mother with twins or other
+        # multiples (now or before) can have a parity higher than her gravidity.
         if not payload.babies:
             errors["babies"] = "Add at least one baby."
 

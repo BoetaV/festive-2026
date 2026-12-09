@@ -373,29 +373,45 @@ def test_reporting_compliance_per_time_slot(client):
     assert [d["name"] for d in r["districts"]] == ["Amathole DM"]  # forced to own district
 
 
-# ------------------------------------------------------------------ BBA = Normal Vertex
+# ------------------------------------------------------------------ BBA = Normal Vertex or Vaginal Breech
 BBA_DELIVERY = {"report_date": "2026-12-25", "delivery_time": "03:40", "mother_name": "Nomsa",
                 "mother_surname": "Dlamini", "mother_dob": "1998-06-11", "born_before_arrival": True,
                 "babies": [{"gender": "Male", "weight": 3000}]}
 
 
-@pytest.mark.parametrize("mode", ["Caesarean section Elective", "Caesarean section Emergency", "Vacuum",
-                                  "Forceps", "Vaginal Breech"])
-def test_bba_rejects_any_mode_other_than_normal_vertex(client, mode):
+@pytest.mark.parametrize("mode", ["Caesarean section Elective", "Caesarean section Emergency", "Vacuum", "Forceps"])
+def test_bba_rejects_assisted_and_caesarean_modes(client, mode):
     make_user("12345678", Role.user, **FACILITY)
     login(client, "12345678")
     r = client.post("/api/deliveries", json={**BBA_DELIVERY, "birth_mode": mode})
     assert r.status_code == 422
-    assert "Normal Vertex" in r.json()["detail"]["field_errors"]["birth_mode"]
+    msg = r.json()["detail"]["field_errors"]["birth_mode"]
+    assert "Normal Vertex" in msg and "Vaginal Breech" in msg
 
 
-def test_bba_accepts_normal_vertex_and_defaults_to_it(client):
+@pytest.mark.parametrize("mode", ["Normal Vertex", "Vaginal Breech"])
+def test_bba_accepts_normal_vertex_and_vaginal_breech(client, mode):
     make_user("12345678", Role.user, **FACILITY)
     login(client, "12345678")
-    r = client.post("/api/deliveries", json={**BBA_DELIVERY, "birth_mode": "Normal Vertex"})
-    assert r.status_code == 201 and r.json()["birth_mode"] == "Normal Vertex"
-    r = client.post("/api/deliveries", json=BBA_DELIVERY)  # no mode given
-    assert r.status_code == 201 and r.json()["birth_mode"] == "Normal Vertex"
+    r = client.post("/api/deliveries", json={**BBA_DELIVERY, "birth_mode": mode})
+    assert r.status_code == 201 and r.json()["birth_mode"] == mode
+
+
+def test_bba_still_needs_a_mode(client):
+    make_user("12345678", Role.user, **FACILITY)
+    login(client, "12345678")
+    r = client.post("/api/deliveries", json=BBA_DELIVERY)  # no mode: two are possible, so no default
+    assert r.status_code == 422 and "birth_mode" in r.json()["detail"]["field_errors"]
+
+
+def test_parity_may_exceed_gravidity_for_multiples(client):
+    make_user("12345678", Role.user, **FACILITY)
+    login(client, "12345678")
+    twins = {**BBA_DELIVERY, "birth_mode": "Normal Vertex", "gravidity": 1, "parity": 2,
+             "babies": [{"gender": "Male", "weight": 2600}, {"gender": "Female", "weight": 2500}]}
+    r = client.post("/api/deliveries", json=twins)
+    assert r.status_code == 201, r.text
+    assert (r.json()["gravidity"], r.json()["parity"]) == (1, 2)
 
 
 def test_bba_rule_applies_when_editing(client):

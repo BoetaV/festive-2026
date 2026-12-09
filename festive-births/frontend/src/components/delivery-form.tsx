@@ -37,8 +37,8 @@ function ageOn(dob: string, on: string): number | null {
   return d.getFullYear() - b.getFullYear() - (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate()) ? 1 : 0)
 }
 
-/** Babies born before arrival (BBA) are always recorded as this mode of delivery. */
-const BBA_BIRTH_MODE = "Normal Vertex"
+/** The only modes of delivery possible for a baby born before arrival (BBA). */
+const BBA_BIRTH_MODES = ["Normal Vertex", "Vaginal Breech"]
 
 export function DeliveryForm({ initial }: { initial?: Delivery }) {
   const router = useRouter()
@@ -239,14 +239,13 @@ export function DeliveryForm({ initial }: { initial?: Delivery }) {
               <Field
                 label="Mode of delivery"
                 error={err("birth_mode")}
-                hint={f.born_before_arrival ? "BBA deliveries are always Normal Vertex." : undefined}
+                hint={f.born_before_arrival ? "BBA: Normal Vertex or Vaginal Breech only." : undefined}
               >
                 <NativeSelect
                   value={f.birth_mode}
                   placeholder="Select mode"
-                  options={meta?.birth_modes ?? []}
+                  options={(meta?.birth_modes ?? []).filter((m) => !f.born_before_arrival || BBA_BIRTH_MODES.includes(m))}
                   aria-invalid={!!err("birth_mode")}
-                  disabled={f.born_before_arrival && f.birth_mode === BBA_BIRTH_MODE}
                   onChange={(e) => set("birth_mode", e.target.value)}
                 />
               </Field>
@@ -262,8 +261,13 @@ export function DeliveryForm({ initial }: { initial?: Delivery }) {
                 <Checkbox
                   checked={f.born_before_arrival}
                   onCheckedChange={(v) =>
-                    // A BBA is by definition a Normal Vertex delivery; the API enforces this too.
-                    setF((s) => ({ ...s, born_before_arrival: !!v, birth_mode: v ? BBA_BIRTH_MODE : s.birth_mode }))
+                    // A BBA can only be Normal Vertex or Vaginal Breech (the API enforces this too): clear any
+                    // other mode so the user has to pick one of the two.
+                    setF((s) => ({
+                      ...s,
+                      born_before_arrival: !!v,
+                      birth_mode: v && !BBA_BIRTH_MODES.includes(s.birth_mode) ? "" : s.birth_mode,
+                    }))
                   }
                 />
                 Born before arrival (BBA)
