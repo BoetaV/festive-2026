@@ -78,10 +78,10 @@ def _form_prefill(user: User, report_date: date | None, district: str | None,
     if not is_valid_location(district, local_municipality, facility):
         raise HTTPException(422, {"field_errors": {"facility": "Location hierarchy is invalid."}})
     settings = get_settings()
-    if report_date and report_date not in settings.report_dates:
+    if report_date and report_date not in settings.active_report_dates():
         raise HTTPException(422, {"field_errors": {"report_date": "Not a reporting day for this season."}})
     return dict(district=district, local_municipality=local_municipality, facility=facility,
-                report_date=report_date, report_dates=settings.report_dates,
+                report_date=report_date, report_dates=settings.active_report_dates(),
                 generated_by=f"{user.full_name} ({user.persal_number})")
 
 

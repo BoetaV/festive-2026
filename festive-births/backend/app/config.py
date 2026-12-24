@@ -43,6 +43,21 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3010"]
     # Festive-season reporting days users may capture against.
     report_dates: list[date] = [date(2026, 12, 25), date(2027, 1, 1)]
+    # A reporting day listed here stays hidden (not selectable for capture, lists, reports or the
+    # dashboard) until this moment, so nobody captures against the wrong day. Days not listed are
+    # always open. Override with REPORT_DATE_OPENS='{"2027-01-01": "2026-12-31T00:00"}' (SAST).
+    report_date_opens: dict[date, datetime] = {date(2027, 1, 1): datetime(2026, 12, 31, 0, 0, tzinfo=SAST)}
+
+    @field_validator("report_date_opens")
+    @classmethod
+    def _opens_tz(cls, v: dict[date, datetime]) -> dict[date, datetime]:
+        return {d: (t.replace(tzinfo=SAST) if t.tzinfo is None else t) for d, t in v.items()}
+
+    def active_report_dates(self, now: datetime | None = None) -> list[date]:
+        """Reporting days users may select right now (never empty: falls back to the first day)."""
+        now = now or datetime.now(timezone.utc)
+        active = [d for d in self.report_dates if d not in self.report_date_opens or now >= self.report_date_opens[d]]
+        return active or self.report_dates[:1]
 
     # From this moment the season's data is read-only: nothing can be captured, edited or deleted
     # and user accounts can't be created, edited or deleted. Viewing, reports and exports keep

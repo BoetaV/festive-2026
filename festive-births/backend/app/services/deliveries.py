@@ -52,7 +52,7 @@ def clean_delivery(payload: DeliveryIn, user: User, db: Session, existing_id: in
         errors["facility"] = "Facility does not belong to the selected district / sub-district."
     data["facility_type"] = FACILITY_TYPES.get(data.get("facility") or "")
 
-    allowed_dates = get_settings().report_dates
+    allowed_dates = get_settings().active_report_dates()
     if payload.report_date not in allowed_dates:
         errors["report_date"] = "Not an active festive-season reporting date."
 

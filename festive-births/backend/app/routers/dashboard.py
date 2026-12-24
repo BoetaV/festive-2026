@@ -26,7 +26,7 @@ def meta():
         "municipalities": LOCATION_DATA["municipalities"],
         "facilities": LOCATION_DATA["facilities"],
         "facility_types": FACILITY_TYPES,
-        "report_dates": get_settings().report_dates,
+        "report_dates": get_settings().active_report_dates(),
         "time_slots": TIME_SLOTS,
         "birth_modes": BIRTH_MODES,
         "data_lock_at": get_settings().data_lock_at,
@@ -34,7 +34,10 @@ def meta():
     }
 
 
-def _check_filters(district: str | None, local_municipality: str | None, facility: str | None) -> None:
+def _check_filters(district: str | None, local_municipality: str | None, facility: str | None,
+                   report_date: date | None = None) -> None:
+    if report_date and report_date not in get_settings().active_report_dates():
+        raise HTTPException(422, {"field_errors": {"report_date": "Not an open reporting day."}})
     if not is_valid_location(district, local_municipality, facility):
         raise HTTPException(422, {"field_errors": {"facility": "Location hierarchy is invalid."}})
 
@@ -48,7 +51,7 @@ def dashboard(
     local_municipality: str | None = None,
     facility: str | None = None,
 ):
-    _check_filters(district, local_municipality, facility)
+    _check_filters(district, local_municipality, facility, report_date)
     # Anonymous visitors see district and sub-district aggregates only. One facility on one day
     # is small enough that counts (e.g. mothers aged 10-14, time of birth, birth weight) could
     # identify a patient, so facility-level figures need a signed-in account.
@@ -73,7 +76,7 @@ def dashboard_report_pdf(
     local_municipality: str | None = None,
     facility: str | None = None,
 ):
-    _check_filters(district, local_municipality, facility)
+    _check_filters(district, local_municipality, facility, report_date)
     stmt = filtered_query(report_date, district, local_municipality, facility)
     dash = compute_dashboard(db, stmt, district=district, local_municipality=local_municipality, facility=facility)
     title = f"{facility or local_municipality or district or 'Provincial'} Dashboard Report"
@@ -97,7 +100,7 @@ def reporting_compliance(
     """Per facility and time slot: births reported, NIL reported or nothing yet. Signed-in users only;
     district users see their district and facility users their own facility."""
     settings = get_settings()
-    if report_date and report_date not in settings.report_dates:
+    if report_date and report_date not in settings.active_report_dates():
         raise HTTPException(422, {"field_errors": {"report_date": "Not a reporting day for this season."}})
     if user.role == Role.admin:
         if district and district != user.district:
@@ -105,5 +108,5 @@ def reporting_compliance(
         district = user.district
     elif user.role == Role.user:
         district, local_municipality, facility = user.district, user.local_municipality, user.facility
-    return compute_reporting(db, report_date or default_report_date(settings.report_dates),
+    return compute_reporting(db, report_date or default_report_date(settings.active_report_dates()),
                              district=district, local_municipality=local_municipality, facility=facility)
