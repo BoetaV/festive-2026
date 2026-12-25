@@ -195,6 +195,20 @@ def facilities_for(municipality: str | None) -> list[str]:
     return LOCATION_DATA["facilities"].get(municipality or "", [])
 
 
+def facilities_in(district: str | None = None, municipality: str | None = None,
+                  facility: str | None = None) -> list[str]:
+    """Every facility inside the selected area (the whole province when nothing is selected), A-Z."""
+    if facility:
+        return [facility]
+    if municipality:
+        munis = [municipality]
+    elif district:
+        munis = municipalities_for(district)
+    else:
+        munis = [m for ms in LOCATION_DATA["municipalities"].values() for m in ms]
+    return sorted({f for m in munis for f in facilities_for(m)}, key=str.lower)
+
+
 def is_valid_location(district: str | None, municipality: str | None, facility: str | None) -> bool:
     """Checks that each supplied level belongs to its parent."""
     if district and district not in LOCATION_DATA["municipalities"]:

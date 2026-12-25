@@ -11,7 +11,7 @@ from datetime import date
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from ..locations import DISTRICTS
+from ..locations import DISTRICTS, facilities_in
 from ..models import Delivery
 from ..schemas import BIRTH_MODES, TIME_SLOTS
 
@@ -60,6 +60,20 @@ def filtered_query(
     if facility:
         stmt = stmt.where(Delivery.facility == facility)
     return stmt
+
+
+def births_by_facility(db: Session, stmt: Select, *, district=None, local_municipality=None,
+                       facility=None) -> list[dict]:
+    """Males, females and total births for every facility in the selected area, including facilities
+    with no births yet, A-Z. Used by the PDF report."""
+    counts: dict[str, dict] = {name: _mf() for name in facilities_in(district, local_municipality, facility)}
+    for d in db.scalars(stmt):
+        if d.no_births_to_report:
+            continue
+        bucket = counts.setdefault(d.facility or "Unknown", _mf())
+        for b in d.babies:
+            _add(bucket, b.gender)
+    return [{"name": k, **v} for k, v in sorted(counts.items(), key=lambda kv: kv[0].lower())]
 
 
 def _mf() -> dict:

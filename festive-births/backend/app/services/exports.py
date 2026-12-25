@@ -438,5 +438,13 @@ def dashboard_pdf(dash: dict, title: str, generated_by: str, filters: dict) -> b
                           _fmt(r["quintuplets"])] for r in dash["multiple_births"]],
                         widths=[CONTENT_W - 4 * 20 * mm] + [20 * mm] * 4))
 
+    # Every facility in the selected area, zero rows included, so silent facilities stand out.
+    if "facility_births" in dash:
+        story += _section(f'Births per facility ({_fmt(len(dash["facility_births"]))} facilities)')
+        story.append(_table(["Facility", "Males", "Females", "Total births"],
+                            [[r["name"], _fmt(r["male"]), _fmt(r["female"]), _fmt(r["total"])]
+                             for r in dash["facility_births"]],
+                            widths=[CONTENT_W - 3 * num_w, num_w, num_w, num_w], total=totals))
+
     doc.build(story, onFirstPage=first_page, onLaterPages=later_pages)
     return buf.getvalue()

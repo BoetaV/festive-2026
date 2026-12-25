@@ -192,6 +192,36 @@ def test_exports_filter_by_area_and_date(client):
     assert rows("/api/users/export")[1] == 2
     assert client.get("/api/users/export", params={"facility": "Butterworth Hospital"}).status_code == 422
 
+
+def test_pdf_lists_every_facility_in_the_selected_area(client):
+    from app.db import SessionLocal
+    from app.locations import LOCATION_DATA, facilities_in
+    from app.services.dashboard import births_by_facility, filtered_query
+
+    make_user("11111111", Role.user, **FACILITY)
+    login(client, "11111111")
+    assert client.post("/api/deliveries", json=BIRTH).status_code == 201  # twins: 1 girl, 1 boy
+
+    every = {f for fs in LOCATION_DATA["facilities"].values() for f in fs}
+    with SessionLocal() as db:
+        def rows(**area):
+            return births_by_facility(db, filtered_query(**area), **area)
+        province = rows()
+        assert [r["name"] for r in province] == facilities_in() and len(province) == len(every)
+        bw = next(r for r in province if r["name"] == "Butterworth Hospital")
+        assert (bw["male"], bw["female"], bw["total"]) == (1, 1, 2)
+        assert sum(r["total"] for r in province) == 2
+        district = rows(district="Amathole DM")
+        assert "Butterworth Hospital" in [r["name"] for r in district]
+        assert "Frere Hospital" not in [r["name"] for r in district]
+        assert [r["name"] for r in rows(district="Amathole DM", local_municipality="Mnquma LM")] == \
+            ["Butterworth Hospital", "Nqamakwe CHC", "Tafalofefe Hospital"]
+        assert [r["name"] for r in rows(**FACILITY)] == ["Butterworth Hospital"]
+
+    for params in ({}, {"district": "Amathole DM"}, FACILITY):
+        assert client.get("/api/dashboard/pdf", params=params).content[:4] == b"%PDF"
+
+
 # ------------------------------------------------------------------ user management
 def test_admin_creates_facility_user_with_random_temp_password_in_own_district(client):
     make_user("12345678", Role.admin, district="Amathole DM")

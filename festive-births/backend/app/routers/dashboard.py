@@ -11,7 +11,7 @@ from ..locations import DISTRICTS, FACILITY_TYPES, LOCATION_DATA, is_valid_locat
 from ..models import Role, User
 from ..schemas import BIRTH_MODES, TIME_SLOTS
 from ..security import any_user, audit, get_optional_user
-from ..services.dashboard import compute_dashboard, filtered_query, last_updated
+from ..services.dashboard import births_by_facility, compute_dashboard, filtered_query, last_updated
 from ..services.exports import dashboard_pdf
 from ..services.reporting import compute_reporting, default_report_date
 
@@ -87,6 +87,8 @@ def dashboard_report_pdf(
     _check_filters(district, local_municipality, facility, report_date)
     stmt = filtered_query(report_date, district, local_municipality, facility)
     dash = compute_dashboard(db, stmt, district=district, local_municipality=local_municipality, facility=facility)
+    dash["facility_births"] = births_by_facility(db, stmt, district=district,
+                                                 local_municipality=local_municipality, facility=facility)
     title = f"{facility or local_municipality or district or 'Provincial'} Dashboard Report"
     filters = {"Date": report_date, "District": district, "Sub-district": local_municipality, "Facility": facility}
     pdf = dashboard_pdf(dash, title, f"{user.full_name} ({user.persal_number})", filters)
