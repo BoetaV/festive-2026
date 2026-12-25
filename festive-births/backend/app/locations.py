@@ -34,8 +34,8 @@ LOCATION_DATA = {
           "Senqu LM":["Cloete Joubert (Barkly East) Hospital","Empilisweni Hospital","Lady Grey Hospital","Umlamli Hospital"],  
           "Walter Sisulu LM":["Aliwal North Hospital","Burgersdorp Hospital","Jamestown Hospital","St Francis Hospital","Steynsburg Hospital"], 
           "N Mandela A SD":["Dora Nginza Hospital","Kwazakhele CHC","Motherwell CHC"],  
-          "N Mandela B SD":["Laetitia Bam CHC","Netcare Cuyler Hosp","Rosedale CHC","Uitenhage Hospital"],  
-          "N Mandela C SD":["Central CHC (Sandford)","Gqebera CHC","Korsten CHC","Life Mercantile Hospital","Life St George's Hosp","Livingstone Hospital", "Netcare Greenacres Hosp","New Brighton CHC","Port Elizabeth Provincial Hospital","West End CHC","Westways Hosp"],
+          "N Mandela B SD":["Laetitia Bam CHC","Netcare Cuyler Hosp","Uitenhage Hospital"],  
+          "N Mandela C SD":["Korsten CHC","Life Mercantile Hospital","Life St George's Hosp","Netcare Greenacres Hosp","West End CHC"],
             
           "Ingquza Hill LM":["Flagstaff CHC","Holy Cross Hospital","St Elizabeth's Hospital","Lusikisiki Village Clinic"],  
           "King Sabata Dalindyebo LM":["Baziya CHC","Canzibe Hospital","Crossmed Mthatha Private Hospital","Life St Mary's Hosp","Mbekweni CHC","Mqanduli CHC","Mthatha General Hospital","Nelson Mandela Academic Hospital","Ngangelizwe CHC","Ngcwanguba CHC","Zithulele Hospital"],  
@@ -43,10 +43,10 @@ LOCATION_DATA = {
           "Nyandeni LM":["Canzibe Hospital","Makhotyana CHC","St Barnabas Hospital"], 
           "Port St Johns LM":["Bambisana Hospital","Isilimela Hospital","Port St Johns CHC","Tombo CHC"], 
           "Blue Crane Route LM":["Andries Vosloo Hospital"],  
-          "Dr B Naudé LM":["Aberdeen Hospital", "Graaff-Reinet Day Hospital","Midland Hospital","SAWAS Memorial (Jansenville) Hospital","Willowmore Hospital"], 
+          "Dr B Naudé LM":["Aberdeen Hospital","Midland Hospital","SAWAS Memorial (Jansenville) Hospital","Willowmore Hospital"], 
           "Kouga LM":["Humansdorp Hospital"], 
           "Kou-Kamma LM":["BJ Vorster (Kareedouw) Hospital","Joubertina CHC"],  
-          "Makana LM":["Settlers Day Hospital CHC","Settlers Hospital"],  
+          "Makana LM":["Settlers Hospital"],  
           "Ndlambe LM":["Port Alfred Hospital"],  
           "Sundays River Valley LM":["Sundays Valley (Kirkwood) Hospital"]
 
