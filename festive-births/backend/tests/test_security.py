@@ -110,7 +110,15 @@ def test_excel_export_never_contains_live_formulas(client):
 def test_anonymous_dashboard_hides_facility_level_detail(client):
     r = client.get("/api/dashboard", params={"district": "Amathole DM", "local_municipality": "Mnquma LM",
                                              "facility": "Butterworth Hospital"})
-    assert r.status_code == 401
+    d = r.json()
+    assert r.status_code == 200 and d["scope"]["level"] == "Facility" and d["limited"] is True
+    assert d["teen_by_facility"] == [] and d["multiple_births"] == []
+    assert d["age_groups"] == [] and d["weight_bands"] == [] and d["by_hour"] == []
+    assert d["kpis"]["teen_births"] is None and d["kpis"]["average_weight"] is None
+    assert d["kpis"]["low_birth_weight"] is None
+    assert d["birth_modes"] and d["time_slots"] and "born_before_arrival" in d["kpis"]
+    r = client.get("/api/dashboard", params={"district": "Amathole DM"})
+    assert r.json()["limited"] is False and r.json()["age_groups"]
     r = client.get("/api/dashboard")
     assert r.status_code == 200 and r.json()["teen_by_facility"] == [] and r.json()["multiple_births"] == []
     assert client.get("/api/dashboard", params={"district": "Nowhere"}).status_code == 422
@@ -119,7 +127,7 @@ def test_anonymous_dashboard_hides_facility_level_detail(client):
     login(client, "12345678")
     r = client.get("/api/dashboard", params={"district": "Amathole DM", "local_municipality": "Mnquma LM",
                                              "facility": "Butterworth Hospital"})
-    assert r.status_code == 200
+    assert r.status_code == 200 and r.json()["limited"] is False and r.json()["age_groups"]
 
 
 def test_cannot_deactivate_own_account(client):

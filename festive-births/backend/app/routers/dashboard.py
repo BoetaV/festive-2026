@@ -42,6 +42,10 @@ def _check_filters(district: str | None, local_municipality: str | None, facilit
         raise HTTPException(422, {"field_errors": {"facility": "Location hierarchy is invalid."}})
 
 
+PUBLIC_FACILITY_HIDDEN_KPIS = ("low_birth_weight", "low_birth_weight_rate", "teen_births", "teen_birth_rate",
+                               "average_weight")
+
+
 @router.get("/dashboard")
 def dashboard(
     db: Session = Depends(get_db),
@@ -52,16 +56,20 @@ def dashboard(
     facility: str | None = None,
 ):
     _check_filters(district, local_municipality, facility, report_date)
-    # Anonymous visitors see district and sub-district aggregates only. One facility on one day
-    # is small enough that counts (e.g. mothers aged 10-14, time of birth, birth weight) could
-    # identify a patient, so facility-level figures need a signed-in account.
-    if facility and viewer is None:
-        raise HTTPException(401, "Sign in to view figures for a single facility.")
+    # Anyone may filter down to a single facility, but public visitors then get basic figures only
+    # (births, sex, mode, time slot, BBA). Mother's age, birth weight and exact hour at one facility
+    # could point to a patient, so those stay signed-in only.
     stmt = filtered_query(report_date, district, local_municipality, facility)
     data = compute_dashboard(db, stmt, district=district, local_municipality=local_municipality, facility=facility)
     if viewer is None:
         data["teen_by_facility"] = []
         data["multiple_births"] = []
+    data["limited"] = bool(facility and viewer is None)
+    if data["limited"]:
+        for key in PUBLIC_FACILITY_HIDDEN_KPIS:
+            data["kpis"][key] = None
+        for key in ("age_groups", "weight_bands", "by_hour"):
+            data[key] = []
     data["last_updated"] = last_updated(db)
     return data
 

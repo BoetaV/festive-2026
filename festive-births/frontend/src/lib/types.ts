@@ -89,9 +89,9 @@ export interface Dashboard {
     nil_reports: number
     facilities_reporting: number
     multiple_birth_sets: number
-    low_birth_weight: number
+    low_birth_weight: number | null
     low_birth_weight_rate: number | null
-    teen_births: number
+    teen_births: number | null
     teen_birth_rate: number | null
     caesarean_rate: number | null
     born_before_arrival: number
@@ -107,6 +107,8 @@ export interface Dashboard {
   by_hour: { hour: number; total: number }[]
   teen_by_facility: { facility: string; age_10_14: number; age_15_19: number }[]
   multiple_births: { facility: string; twins: number; triplets: number; quadruplets: number; quintuplets: number }[]
+  /** Public view of one facility: mother's age, birth weight and hour of birth are withheld. */
+  limited?: boolean
   last_updated: string | null
 }
 

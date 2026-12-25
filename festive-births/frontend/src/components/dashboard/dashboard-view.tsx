@@ -39,8 +39,7 @@ export function DashboardView() {
     report_date: params.get("report_date") ?? "",
     district: params.get("district") ?? "",
     local_municipality: params.get("local_municipality") ?? "",
-    // Facility-level figures need a signed-in account (small numbers could identify a patient).
-    facility: user ? (params.get("facility") ?? "") : "",
+    facility: params.get("facility") ?? "",
   }
   const query = qs({ ...filters })
   const { data: meta } = useSWR<Meta>("/api/meta")
@@ -130,16 +129,24 @@ export function DashboardView() {
                   <span>{fmtNum(k.males)} male</span>
                   <span className="text-gold">{fmtNum(k.females)} female</span>
                 </div>
-                <div className="text-center text-primary-foreground/80">
-                  Average birth weight {k.average_weight ? `${fmtNum(k.average_weight)} g` : "–"}
-                </div>
+                {!data?.limited && (
+                  <div className="text-center text-primary-foreground/80">
+                    Average birth weight {k.average_weight ? `${fmtNum(k.average_weight)} g` : "–"}
+                  </div>
+                )}
               </div>
             )}
           </div>
         </div>
       </section>
 
-      <FilterBar meta={meta} value={filters} onChange={setFilters} allowFacility={!!user} />
+      <FilterBar meta={meta} value={filters} onChange={setFilters} />
+
+      {data?.limited && (
+        <p className="rounded-lg border border-gold/50 bg-gold/10 p-3 text-sm">
+          Showing basic figures for this facility. Sign in to see mother&apos;s age, birth weight and hour of birth.
+        </p>
+      )}
 
       {error && <p className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">Could not load the dashboard: {error.message}</p>}
 
@@ -153,8 +160,12 @@ export function DashboardView() {
           <KpiCard label="Deliveries" icon={ActivityIcon} value={fmtNum(k.deliveries)} sub="Mothers delivered" />
           <KpiCard label="NIL reports" icon={CircleSlashIcon} value={fmtNum(k.nil_reports)} sub="Time slots with no births" />
           <KpiCard label="Facilities reporting" icon={BuildingIcon} value={fmtNum(k.facilities_reporting)} sub="Births or NIL submitted" />
-          <KpiCard label="Low birth weight" icon={ScaleIcon} value={fmtNum(k.low_birth_weight)} sub={`${fmtPct(k.low_birth_weight_rate)} of babies under 2.5 kg`} />
-          <KpiCard label="Teen births" icon={UsersRoundIcon} value={fmtNum(k.teen_births)} sub={`${fmtPct(k.teen_birth_rate)} to mothers aged 10–19`} />
+          {!data?.limited && (
+            <>
+              <KpiCard label="Low birth weight" icon={ScaleIcon} value={fmtNum(k.low_birth_weight)} sub={`${fmtPct(k.low_birth_weight_rate)} of babies under 2.5 kg`} />
+              <KpiCard label="Teen births" icon={UsersRoundIcon} value={fmtNum(k.teen_births)} sub={`${fmtPct(k.teen_birth_rate)} to mothers aged 10–19`} />
+            </>
+          )}
           <KpiCard label="Caesarean rate" icon={ScissorsIcon} value={fmtPct(k.caesarean_rate)} sub="Elective + emergency" />
           <KpiCard label="Born before arrival" icon={AmbulanceIcon} value={fmtNum(k.born_before_arrival)} sub="BBA deliveries" />
           <KpiCard label="Multiple births" icon={HeartPulseIcon} value={fmtNum(k.multiple_birth_sets)} sub="Sets of twins or more" />
@@ -166,7 +177,7 @@ export function DashboardView() {
         <>
           <div className="grid gap-4 lg:grid-cols-5">
             <ChartCard
-              className="lg:col-span-3"
+              className={data.limited ? "lg:col-span-5" : "lg:col-span-3"}
               title={`Births per ${data.scope.level.toLowerCase()}`}
               description={data.scope.name}
               rows={data.by_area}
@@ -174,24 +185,28 @@ export function DashboardView() {
               total={totals("name", `${data.scope.name} total`)}
               chart={<SexBarChart data={data.by_area} horizontal labelWidth={data.scope.level === "Facility" ? 170 : 130} />}
             />
-            <ChartCard
-              className="lg:col-span-2"
-              title="Mother's age group"
-              description="Age on the day of delivery"
-              rows={data.age_groups}
-              columns={mfColumns("Age group")}
-              chart={<SexBarChart data={data.age_groups} />}
-            />
+            {!data.limited && (
+              <ChartCard
+                className="lg:col-span-2"
+                title="Mother's age group"
+                description="Age on the day of delivery"
+                rows={data.age_groups}
+                columns={mfColumns("Age group")}
+                chart={<SexBarChart data={data.age_groups} />}
+              />
+            )}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard
-              title="Births by hour of day"
-              description="Time of delivery"
-              rows={data.by_hour.map((h) => ({ name: `${String(h.hour).padStart(2, "0")}:00`, total: h.total }))}
-              columns={[{ key: "name", label: "Hour" }, { key: "total", label: "Births", numeric: true }]}
-              chart={<SingleBarChart data={data.by_hour} dataKey="total" nameKey="hour" label="Births" tickFormatter={(v) => `${String(v).padStart(2, "0")}h`} />}
-            />
+          <div className={cn("grid gap-4", !data.limited && "lg:grid-cols-2")}>
+            {!data.limited && (
+              <ChartCard
+                title="Births by hour of day"
+                description="Time of delivery"
+                rows={data.by_hour.map((h) => ({ name: `${String(h.hour).padStart(2, "0")}:00`, total: h.total }))}
+                columns={[{ key: "name", label: "Hour" }, { key: "total", label: "Births", numeric: true }]}
+                chart={<SingleBarChart data={data.by_hour} dataKey="total" nameKey="hour" label="Births" tickFormatter={(v) => `${String(v).padStart(2, "0")}h`} />}
+              />
+            )}
             <ChartCard
               title="Mode of delivery"
               rows={nonEmpty(data.birth_modes)}
@@ -201,14 +216,16 @@ export function DashboardView() {
             />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <ChartCard
-              title="Birth weight category"
-              rows={data.weight_bands}
-              columns={mfColumns("Category")}
-              total={totals()}
-              chart={<SexBarChart data={data.weight_bands.map((w) => ({ ...w, name: w.name.replace(/ \(.*\)/, "") }))} horizontal labelWidth={92} />}
-            />
+          <div className={cn("grid gap-4", data.limited ? "lg:grid-cols-2" : "lg:grid-cols-3")}>
+            {!data.limited && (
+              <ChartCard
+                title="Birth weight category"
+                rows={data.weight_bands}
+                columns={mfColumns("Category")}
+                total={totals()}
+                chart={<SexBarChart data={data.weight_bands.map((w) => ({ ...w, name: w.name.replace(/ \(.*\)/, "") }))} horizontal labelWidth={92} />}
+              />
+            )}
             <ChartCard
               title="Births per time slot"
               rows={data.time_slots}
