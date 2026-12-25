@@ -117,38 +117,54 @@ function NilReports({ meta }: { meta?: Meta }) {
 
 function Exports({ meta }: { meta?: Meta }) {
   const { user } = useAuth()
-  const [filters, setFilters] = useState<DashFilters>(EMPTY_FILTERS)
+  // District users start on their own district; the server limits every export to the user's scope anyway.
+  const [filters, setFilters] = useState<DashFilters>({ ...EMPTY_FILTERS, district: user?.role === "admin" ? (user.district ?? "") : "" })
+  const { report_date, ...area } = filters
+  const place = filters.facility || filters.local_municipality || filters.district
   const run = (path: string, name: string) => download(path, name).then(() => toast.success("Download started")).catch(() => toast.error("Export failed"))
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card className="lg:col-span-2">
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Card className="lg:col-span-3">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><FileTextIcon className="size-4" /> Dashboard PDF report</CardTitle>
-          <CardDescription>All KPIs and breakdown tables for the selected area, ready to print or email.</CardDescription>
+          <CardTitle>Choose what to export</CardTitle>
+          <CardDescription>
+            These filters apply to all three exports below. Pick a facility to send a hospital only its own records to
+            check. Leave them blank to export everything in your scope.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3">
+        <CardContent className="grid gap-2">
           <FilterBar meta={meta} value={filters} onChange={setFilters} />
-          <div><Button onClick={() => run(`/api/dashboard/pdf${qs({ ...filters })}`, "dashboard_report.pdf")}>Generate PDF</Button></div>
+          <p className="text-sm text-muted-foreground">
+            Exporting: <strong className="text-foreground">{place || "all areas"}</strong>
+            {" · "}{report_date ? fmtDate(report_date, { dateStyle: "long" }) : "all reporting days"}
+          </p>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><FileSpreadsheetIcon className="size-4" /> Full data export</CardTitle>
-          <CardDescription>Every delivery and baby in your scope as an Excel workbook (one row per baby).</CardDescription>
+          <CardTitle className="flex items-center gap-2"><FileTextIcon className="size-4" /> Dashboard PDF report</CardTitle>
+          <CardDescription>All KPIs and breakdown tables for the selected area, ready to print or email.</CardDescription>
         </CardHeader>
-        <CardContent><Button variant="outline" onClick={() => run("/api/deliveries/export", "festive_births.xlsx")}>Download Excel</Button></CardContent>
+        <CardContent><Button onClick={() => run(`/api/dashboard/pdf${qs({ ...filters })}`, "dashboard_report.pdf")}>Generate PDF</Button></CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><FileSpreadsheetIcon className="size-4" /> Full data export</CardTitle>
+          <CardDescription>Every delivery and baby for the selected area and day as an Excel workbook (one row per baby).</CardDescription>
+        </CardHeader>
+        <CardContent><Button variant="outline" onClick={() => run(`/api/deliveries/export${qs({ ...filters })}`, "festive_births.xlsx")}>Download Excel</Button></CardContent>
       </Card>
       {can.exportUsers(user) && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><UsersIcon className="size-4" /> User list export</CardTitle>
-            <CardDescription>All accounts with roles, allocations and sign-in status. Superusers only.</CardDescription>
+            <CardDescription>Accounts allocated to the selected area, with roles and sign-in status. The day filter does not apply. Superusers only.</CardDescription>
           </CardHeader>
-          <CardContent><Button variant="outline" onClick={() => run("/api/users/export", "users.xlsx")}>Download Excel</Button></CardContent>
+          <CardContent><Button variant="outline" onClick={() => run(`/api/users/export${qs({ ...area })}`, "users.xlsx")}>Download Excel</Button></CardContent>
         </Card>
       )}
-      <p className="text-xs text-muted-foreground lg:col-span-2">Exports contain personal information and are recorded in the audit log. Store them securely.</p>
+      <p className="text-xs text-muted-foreground lg:col-span-3">Exports contain personal information and are recorded in the audit log. Store them securely.</p>
     </div>
   )
 }

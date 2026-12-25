@@ -162,6 +162,36 @@ def test_exports(client):
     assert client.get("/api/dashboard/pdf").content[:4] == b"%PDF"
 
 
+
+def test_exports_filter_by_area_and_date(client):
+    import io
+    from openpyxl import load_workbook
+
+    make_user("11111111", Role.user, **FACILITY)
+    login(client, "11111111")
+    assert client.post("/api/deliveries", json=BIRTH).status_code == 201
+    make_user("12345678", Role.superuser,
+              district="OR Tambo DM", local_municipality="King Sabata Dalindyebo LM", facility=None)
+    login(client, "12345678")
+
+    def rows(path, **params):
+        r = client.get(path, params=params)
+        assert r.status_code == 200, r.text
+        return r, load_workbook(io.BytesIO(r.content)).active.max_row - 1
+
+    r, n = rows("/api/deliveries/export", **FACILITY)
+    assert n == 2  # one row per baby (twins)
+    assert "Butterworth-Hospital" in r.headers["content-disposition"]
+    assert rows("/api/deliveries/export", district="OR Tambo DM")[1] == 0
+    assert rows("/api/deliveries/export", report_date="2026-12-25", **FACILITY)[1] == 0
+    assert rows("/api/deliveries/export", report_date="2027-01-01", **FACILITY)[1] == 2
+    assert client.get("/api/deliveries/export", params={"district": "Nowhere"}).status_code == 422
+
+    _, n = rows("/api/users/export", **FACILITY)
+    assert n == 1  # the facility user only
+    assert rows("/api/users/export")[1] == 2
+    assert client.get("/api/users/export", params={"facility": "Butterworth Hospital"}).status_code == 422
+
 # ------------------------------------------------------------------ user management
 def test_admin_creates_facility_user_with_random_temp_password_in_own_district(client):
     make_user("12345678", Role.admin, district="Amathole DM")

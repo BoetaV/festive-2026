@@ -10,6 +10,7 @@ from ..security import (
     MANAGEABLE_ROLES, audit, can_manage_user, generate_temp_password, hash_password, require_roles, user_manager,
 )
 from ..services.exports import XLSX_MIME, users_xlsx
+from .deliveries import export_filename
 from ..services.user_form import user_application_pdf
 
 router = APIRouter(prefix="/api/users", tags=["users"])
@@ -79,13 +80,32 @@ def list_users(db: Session = Depends(get_db), actor: User = Depends(user_manager
 
 
 @router.get("/export")
-def export_users(request: Request, db: Session = Depends(get_db),
-                 actor: User = Depends(require_roles(Role.superuser))):
-    content = users_xlsx(db.scalars(select(User).order_by(User.first_name, User.last_name)))
-    audit(db, request, "export_users", user=actor)
+def export_users(
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(Role.superuser)),
+    district: str | None = None,
+    local_municipality: str | None = None,
+    facility: str | None = None,
+):
+    """Excel list of accounts, optionally only those allocated to a district, sub-district or facility."""
+    if not is_valid_location(district, local_municipality, facility):
+        raise HTTPException(422, {"field_errors": {"facility": "Location hierarchy is invalid."}})
+    stmt = select(User)
+    if district:
+        stmt = stmt.where(User.district == district)
+    if local_municipality:
+        stmt = stmt.where(User.local_municipality == local_municipality)
+    if facility:
+        stmt = stmt.where(User.facility == facility)
+    content = users_xlsx(db.scalars(stmt.order_by(User.first_name, User.last_name)))
+    filters = {k: v for k, v in {"district": district, "local_municipality": local_municipality,
+               "facility": facility}.items() if v}
+    audit(db, request, "export_users", user=actor, detail=", ".join(f"{k}={v}" for k, v in filters.items()) or None)
     db.commit()
+    name = export_filename("user_list_report", facility or local_municipality or district)
     return Response(content, media_type=XLSX_MIME,
-                    headers={"Content-Disposition": 'attachment; filename="user_list_report.xlsx"'})
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/application-form")

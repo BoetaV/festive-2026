@@ -5,6 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
+from ..locations import is_valid_location
 from ..models import Delivery, User
 from ..schemas import DeliveryIn, DeliveryOut, Paged
 from ..security import any_user, audit, can_access_delivery, data_editor, scope_deliveries
@@ -50,18 +51,47 @@ def list_deliveries(
     return Paged(items=[to_out(d) for d in rows], total=total, page=page, page_size=page_size)
 
 
+def export_filename(prefix: str, *parts: str | date | None) -> str:
+    """e.g. festive_births_full_report_Butterworth-Hospital_2026-12-25.xlsx (safe characters only)."""
+    words = [prefix] + ["".join(ch if ch.isalnum() else "-" for ch in str(p)).strip("-") for p in parts if p]
+    return "_".join(w for w in words if w) + ".xlsx"
+
+
 @router.get("/export")
-def export_deliveries(request: Request, db: Session = Depends(get_db), user: User = Depends(any_user)):
+def export_deliveries(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(any_user),
+    report_date: date | None = None,
+    district: str | None = None,
+    local_municipality: str | None = None,
+    facility: str | None = None,
+):
+    """Excel workbook of deliveries in the user's scope, optionally narrowed to a day and an area,
+    e.g. a district sends one hospital its own records to check."""
+    if not is_valid_location(district, local_municipality, facility):
+        raise HTTPException(422, {"field_errors": {"facility": "Location hierarchy is invalid."}})
+    stmt = scope_deliveries(select(Delivery), user)
+    if report_date:
+        stmt = stmt.where(Delivery.report_date == report_date)
+    if district:
+        stmt = stmt.where(Delivery.district == district)
+    if local_municipality:
+        stmt = stmt.where(Delivery.local_municipality == local_municipality)
+    if facility:
+        stmt = stmt.where(Delivery.facility == facility)
     rows = db.scalars(
-        scope_deliveries(select(Delivery), user)
-        .options(selectinload(Delivery.babies), selectinload(Delivery.captured_by))
+        stmt.options(selectinload(Delivery.babies), selectinload(Delivery.captured_by))
         .order_by(Delivery.created_at)
     )
     content = deliveries_xlsx(rows)
-    audit(db, request, "export_deliveries", user=user)
+    filters = {k: str(v) for k, v in {"report_date": report_date, "district": district,
+               "local_municipality": local_municipality, "facility": facility}.items() if v}
+    audit(db, request, "export_deliveries", user=user, detail=", ".join(f"{k}={v}" for k, v in filters.items()) or None)
     db.commit()
+    name = export_filename("festive_births_full_report", facility or local_municipality or district, report_date)
     return Response(content, media_type=XLSX_MIME,
-                    headers={"Content-Disposition": 'attachment; filename="festive_births_full_report.xlsx"'})
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/{delivery_id}", response_model=DeliveryOut)
