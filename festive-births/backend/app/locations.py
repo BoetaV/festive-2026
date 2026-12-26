@@ -26,7 +26,7 @@ LOCATION_DATA = {
           "Emalahleni LM":["Dordrecht Hospital",  "Glen Grey Hospital","Indwe Hospital","Ngonyama CHC"],
           "Engcobo LM":["All Saints Hospital","Mjanyana Hospital","Ngcobo CHC", "Zwelakhe Dalasile CHC"
           ],
-          "Enoch Mgijima LM":["Care Cure Queenstown Hospital","Frontier Hospital","Hewu Hospital", "Ilinge Clinic","Life Queenstown Prv Hosp","Martje Venter (Tarkastad) Hospital","Molteno Hospital","Nomzamo CHC","Sterkstroom Hospital","Thornhill CHC","Whittlesea CHC"],  
+          "Enoch Mgijima LM":["Frontier Hospital","Hewu Hospital","Ilinge Clinic","Martje Venter (Tarkastad) Hospital","Molteno Hospital","Nomzamo CHC","Sterkstroom Hospital","Thornhill CHC","Whittlesea CHC"],  
           "Intsika Yethu LM":["Cofimvaba Hospital","Kuyasa CHC"], 
           "Inxuba Yethemba LM":["Cradock Hospital","Wilhelm Stahl (Middelburg) Hospital"],  
           "Sakhisizwe LM":["Cala Hospital","Elliot Hospital"],  
