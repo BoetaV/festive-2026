@@ -38,8 +38,8 @@ LOCATION_DATA = {
           "N Mandela C SD":["Korsten CHC","Life Mercantile Hospital","Life St George's Hosp","Netcare Greenacres Hosp","West End CHC"],
             
           "Ingquza Hill LM":["Flagstaff CHC","Holy Cross Hospital","St Elizabeth's Hospital","Lusikisiki Village Clinic"],  
-          "King Sabata Dalindyebo LM":["Baziya CHC","Canzibe Hospital","Crossmed Mthatha Private Hospital","Life St Mary's Hosp","Mbekweni CHC","Mqanduli CHC","Mthatha General Hospital","Nelson Mandela Academic Hospital","Ngangelizwe CHC","Ngcwanguba CHC","Zithulele Hospital"],  
-          "Mhlontlo LM":["Dr Malizo Mpehle Memorial Hospital",  "Isilimela Hospital","Mhlakulo CHC","Nessie Knight Hospital","Qumbu CHC"],  
+          "King Sabata Dalindyebo LM":["Baziya CHC","Crossmed Mthatha Private Hospital","Life St Mary's Hosp","Mbekweni CHC","Mqanduli CHC","Mthatha General Hospital","Nelson Mandela Academic Hospital","Ngangelizwe CHC","Ngcwanguba CHC","Zithulele Hospital"],  
+          "Mhlontlo LM":["Dr Malizo Mpehle Memorial Hospital","Mhlakulo CHC","Nessie Knight Hospital","Qumbu CHC"],  
           "Nyandeni LM":["Canzibe Hospital","Makhotyana CHC","St Barnabas Hospital"], 
           "Port St Johns LM":["Bambisana Hospital","Isilimela Hospital","Port St Johns CHC","Tombo CHC"], 
           "Blue Crane Route LM":["Andries Vosloo Hospital"],  
