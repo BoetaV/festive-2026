@@ -39,11 +39,19 @@ a district signs off, unless Province deliberately reopens it, with a name and r
 ### 1. Check duplicates (Deliveries page, all signed-in users)
 - A **Check duplicates** button opens a list of groups of potential duplicates within the user's scope
   (facility, district or province) for an open reporting day (default: the current one).
-- Two birth records are potential duplicates when the mother's name, surname and date of birth match
-  (case and extra spaces ignored) and at least one baby has the same sex and weight.
-  NIL reports are never duplicates by this rule.
-- Each group shows its records (facility, time slot, delivery time, babies, captured by, captured at),
-  with links to open each record, where it can be deleted (unless the district-day is locked).
+- Two birth records are potential duplicates when they come from the **same facility on the same
+  reporting day** and agree on **at least 4 of these 5 points** (case and extra spaces ignored):
+  | Point | Counts as the same when |
+  |---|---|
+  | Mother's name | same or nearly the same (a typo or two, e.g. Thandi / Thandie) |
+  | Mother's surname | same or nearly the same (e.g. Mokoena / Mokwena) |
+  | Mother's date of birth | same date, or day and month swapped |
+  | Babies | same number of babies; each baby's sex matches and weight is within 100 g |
+  | Delivery time | within 60 minutes |
+  NIL reports are never duplicates. (Agreed with the user on 28 December 2026.)
+- Each group shows its records side by side (time slot, delivery time, mother, date of birth, babies,
+  captured by, captured at) with the differing points highlighted, and links to open each record,
+  where it can be deleted (unless the district-day is locked).
 
 ### 2. Confirm data as complete (Deliveries page, district users; superusers on behalf of a district)
 - The button opens a form: reporting day, and three tick boxes:
