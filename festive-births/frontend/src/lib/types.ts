@@ -146,3 +146,50 @@ export interface Reporting {
   report_date: string; time_slots: string[]; as_at: string; slots_due: boolean[]
   facility_count: number; totals: SlotCounts[]; outstanding: number; districts: ReportingDistrict[]
 }
+
+/** One district's confirmation of a reporting day (kept as history once reopened). */
+export interface Confirmation {
+  id: number
+  district: string
+  report_date: string
+  confirmed_by: string | null
+  confirmed_at: string
+  births: number
+  deliveries: number
+  nil_reports: number
+  reopened_by: string | null
+  reopened_at: string | null
+  reopen_reason: string | null
+}
+
+export interface SignoffRow {
+  district: string
+  confirmed: boolean
+  confirmed_by: string | null
+  confirmed_at: string | null
+  confirmed_births: number | null
+  current_births: number
+  current_deliveries: number
+  current_nil_reports: number
+  changed_since_confirmation: boolean
+  overdue: boolean
+  history: Confirmation[]
+}
+
+export interface SignoffStatus {
+  report_date: string
+  deadline: string
+  deadline_passed: boolean
+  confirmed_count: number
+  total: number
+  districts: SignoffRow[]
+}
+
+export type DuplicatePoint = "name" | "surname" | "dob" | "babies" | "time"
+
+export interface DuplicateGroup {
+  facility: string
+  district: string
+  report_date: string
+  records: (Delivery & { differs: DuplicatePoint[] })[]
+}

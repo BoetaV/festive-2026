@@ -13,6 +13,7 @@ import { EMPTY_FILTERS, FilterBar, type DashFilters } from "@/components/dashboa
 import { Field, NativeSelect } from "@/components/form-controls"
 import { Input } from "@/components/ui/input"
 import { PageHeader } from "@/components/page-header"
+import { SignoffStatusCard } from "@/components/signoff/signoff-status"
 import { download, qs } from "@/lib/api"
 import { can, useAuth } from "@/lib/auth"
 import { fmtDate, fmtDateTime, fmtNum } from "@/lib/format"
@@ -307,11 +308,13 @@ export default function ReportsPage() {
           <TabsTrigger value="nil">NIL reports</TabsTrigger>
           <TabsTrigger value="manual">Manual forms</TabsTrigger>
           <TabsTrigger value="exports">Exports</TabsTrigger>
+          <TabsTrigger value="signoff">District sign-off</TabsTrigger>
         </TabsList>
         <TabsContent value="weights"><AbnormalWeights /></TabsContent>
         <TabsContent value="nil"><NilReports meta={meta} /></TabsContent>
         <TabsContent value="manual"><ManualForm meta={meta} /></TabsContent>
         <TabsContent value="exports"><Exports meta={meta} /></TabsContent>
+        <TabsContent value="signoff"><SignoffStatusCard meta={meta} /></TabsContent>
       </Tabs>
     </>
   )

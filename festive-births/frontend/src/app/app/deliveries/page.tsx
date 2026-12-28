@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useState } from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { DownloadIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react"
+import { CopyCheckIcon, DownloadIcon, LockIcon, PencilIcon, PlusIcon, SearchIcon, ShieldCheckIcon, Trash2Icon } from "lucide-react"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -16,10 +16,21 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { NativeSelect } from "@/components/form-controls"
 import { PageHeader, Pagination } from "@/components/page-header"
+import { ConfirmDialog } from "@/components/signoff/confirm-dialog"
+import { DuplicatesDialog } from "@/components/signoff/duplicates-dialog"
 import { api, download, qs } from "@/lib/api"
-import { can, useAuth } from "@/lib/auth"
-import { fmtDate } from "@/lib/format"
-import type { Delivery, Meta, Paged } from "@/lib/types"
+import { can, hasRole, useAuth } from "@/lib/auth"
+import { fmtDate, fmtDateTime } from "@/lib/format"
+import type { Delivery, Meta, Paged, SignoffStatus } from "@/lib/types"
+
+/** Sign-off status for every open reporting day, to know which district-days are locked. */
+function useSignoff(dates: string[]) {
+  return useSWR<SignoffStatus[]>(
+    dates.length ? ["signoff", ...dates] : null,
+    () => Promise.all(dates.map((d) => api<SignoffStatus>(`/api/signoff${qs({ report_date: d })}`))),
+    { refreshInterval: 60_000 },
+  )
+}
 
 export default function DeliveriesPage() {
   const { user } = useAuth()
@@ -33,6 +44,13 @@ export default function DeliveriesPage() {
   const key = `/api/deliveries${qs({ q, report_date: reportDate, kind, page, page_size: 20 })}`
   const { data, mutate, isLoading } = useSWR<Paged<Delivery>>(key, { keepPreviousData: true })
   const editable = can.edit(user)
+  const [showDuplicates, setShowDuplicates] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const { data: signoff, mutate: refreshSignoff } = useSignoff(meta?.report_dates ?? [])
+  const confirmations = (signoff ?? []).flatMap((s) => s.districts.filter((d) => d.confirmed).map((d) => ({ ...d, report_date: s.report_date })))
+  const isLocked = (d: Delivery) => confirmations.some((c) => c.district === d.district && c.report_date === d.report_date)
+  const ownLocks = user?.district ? confirmations.filter((c) => c.district === user.district) : []
+  const canConfirm = hasRole(user, "admin", "superuser") && !user?.data_locked
 
   async function confirmDelete() {
     if (!toDelete) return
@@ -54,6 +72,14 @@ export default function DeliveriesPage() {
         description="Records in your scope, newest first."
         actions={
           <>
+            <Button variant="outline" onClick={() => setShowDuplicates(true)}>
+              <CopyCheckIcon /> Check duplicates
+            </Button>
+            {canConfirm && (
+              <Button variant="outline" onClick={() => setShowConfirm(true)}>
+                <ShieldCheckIcon /> Confirm data as complete
+              </Button>
+            )}
             <Button variant="outline" onClick={() => download("/api/deliveries/export", "festive_births.xlsx").catch(() => toast.error("Export failed"))}>
               <DownloadIcon /> Excel
             </Button>
@@ -65,6 +91,16 @@ export default function DeliveriesPage() {
           </>
         }
       />
+
+      {ownLocks.map((c) => (
+        <div key={c.report_date} className="mb-3 flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
+          <LockIcon className="mt-0.5 size-4 shrink-0" />
+          <span>
+            {c.district}&apos;s data for {fmtDate(c.report_date, { dateStyle: "long" })} was confirmed as complete by{" "}
+            {c.confirmed_by} on {fmtDateTime(c.confirmed_at)} and is locked. Ask Province to reopen it if a correction is needed.
+          </span>
+        </div>
+      ))}
 
       <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_200px_160px]">
         <div className="relative">
@@ -147,7 +183,12 @@ export default function DeliveriesPage() {
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">{d.captured_by_name ?? "–"}</TableCell>
                   <TableCell>
-                    {editable && (
+                    {editable && isLocked(d) && (
+                      <div className="flex justify-end" title="Confirmed by the district and locked">
+                        <LockIcon className="size-4 text-muted-foreground" aria-label="Locked" />
+                      </div>
+                    )}
+                    {editable && !isLocked(d) && (
                       <div className="flex justify-end gap-1">
                         <Link href={`/app/deliveries/${d.id}`} aria-label="Edit" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
                           <PencilIcon />
@@ -165,6 +206,12 @@ export default function DeliveriesPage() {
         </div>
       </Card>
       {data && <Pagination page={page} pageSize={20} total={data.total} onPage={setPage} />}
+
+      <DuplicatesDialog open={showDuplicates} onClose={() => { setShowDuplicates(false); mutate() }} reportDate={reportDate} />
+      {user && canConfirm && (
+        <ConfirmDialog open={showConfirm} onClose={() => setShowConfirm(false)} meta={meta} user={user}
+          onDone={() => { refreshSignoff(); mutate() }} />
+      )}
 
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent>

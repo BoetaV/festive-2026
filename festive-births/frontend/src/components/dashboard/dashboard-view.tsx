@@ -16,6 +16,7 @@ import { ChartCard, type Column } from "@/components/dashboard/chart-card"
 import { FilterBar, type DashFilters } from "@/components/dashboard/filters"
 import { AccessSection } from "@/components/dashboard/access-section"
 import { ReportingTable } from "@/components/dashboard/reporting-table"
+import { SignoffStatusCard } from "@/components/signoff/signoff-status"
 import { download, qs } from "@/lib/api"
 import { can, useAuth } from "@/lib/auth"
 import { fmtDate, fmtDateTime, fmtNum, fmtPct } from "@/lib/format"
@@ -244,6 +245,9 @@ export function DashboardView() {
 
           {/* Follow-up table: signed-in users only (names facilities that have not reported) */}
           {user && <ReportingTable filters={filters} />}
+
+          {/* Which districts have confirmed the day's data (exception report after the deadline) */}
+          {(user?.role === "province" || user?.role === "superuser") && <SignoffStatusCard meta={meta} />}
 
           {/* Per-facility teen and multiple-birth counts: signed-in users only (re-identification risk) */}
           {user && <div className="grid gap-4 lg:grid-cols-2">
