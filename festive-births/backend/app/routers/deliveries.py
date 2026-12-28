@@ -11,6 +11,7 @@ from ..schemas import DeliveryIn, DeliveryOut, Paged
 from ..security import any_user, audit, can_access_delivery, data_editor, scope_deliveries
 from ..services.deliveries import FieldErrors, apply_delivery, clean_delivery, to_out
 from ..services.exports import XLSX_MIME, deliveries_xlsx
+from ..services.duplicates import differences, find_duplicate_groups
 from ..services.signoff import ensure_unlocked
 
 router = APIRouter(prefix="/api/deliveries", tags=["deliveries"])
@@ -93,6 +94,26 @@ def export_deliveries(
     name = export_filename("festive_births_full_report", facility or local_municipality or district, report_date)
     return Response(content, media_type=XLSX_MIME,
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/duplicates")
+def potential_duplicates(db: Session = Depends(get_db), user: User = Depends(any_user),
+                         report_date: date | None = None):
+    """Groups of birth records in the user's scope that look like the same birth captured twice:
+    same facility and day, and at least 4 of name, surname, date of birth, babies and time nearly
+    the same. Each record lists the points where it differs from the first one in its group."""
+    stmt = scope_deliveries(select(Delivery), user).where(Delivery.no_births_to_report.is_(False))
+    if report_date:
+        stmt = stmt.where(Delivery.report_date == report_date)
+    rows = db.scalars(stmt.options(selectinload(Delivery.babies), selectinload(Delivery.captured_by)))
+    out = []
+    for group in find_duplicate_groups(rows):
+        first = group[0]
+        out.append({
+            "facility": first.facility, "district": first.district, "report_date": first.report_date.isoformat(),
+            "records": [{**to_out(d).model_dump(mode="json"), "differs": differences(first, d)} for d in group],
+        })
+    return out
 
 
 @router.get("/{delivery_id}", response_model=DeliveryOut)
