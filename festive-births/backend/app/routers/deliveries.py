@@ -11,6 +11,7 @@ from ..schemas import DeliveryIn, DeliveryOut, Paged
 from ..security import any_user, audit, can_access_delivery, data_editor, scope_deliveries
 from ..services.deliveries import FieldErrors, apply_delivery, clean_delivery, to_out
 from ..services.exports import XLSX_MIME, deliveries_xlsx
+from ..services.signoff import ensure_unlocked
 
 router = APIRouter(prefix="/api/deliveries", tags=["deliveries"])
 
@@ -106,6 +107,7 @@ def create_delivery(body: DeliveryIn, request: Request, db: Session = Depends(ge
         data = clean_delivery(body, user, db)
     except FieldErrors as e:
         raise HTTPException(422, {"field_errors": e.errors})
+    ensure_unlocked(db, data["district"], data["report_date"])
     d = Delivery(captured_by_id=user.id)
     apply_delivery(d, data, body)
     db.add(d)
@@ -120,10 +122,12 @@ def create_delivery(body: DeliveryIn, request: Request, db: Session = Depends(ge
 def update_delivery(delivery_id: int, body: DeliveryIn, request: Request, db: Session = Depends(get_db),
                     user: User = Depends(data_editor)):
     d = _get_scoped(db, user, delivery_id)
+    ensure_unlocked(db, d.district, d.report_date)
     try:
         data = clean_delivery(body, user, db, existing_id=d.id)
     except FieldErrors as e:
         raise HTTPException(422, {"field_errors": e.errors})
+    ensure_unlocked(db, data["district"], data["report_date"])  # nor move a record into a locked day
     apply_delivery(d, data, body)
     audit(db, request, "delivery_updated", user=user, detail=f"#{d.id} {d.facility}")
     db.commit()
@@ -135,6 +139,7 @@ def update_delivery(delivery_id: int, body: DeliveryIn, request: Request, db: Se
 def delete_delivery(delivery_id: int, request: Request, db: Session = Depends(get_db),
                     user: User = Depends(data_editor)):
     d = _get_scoped(db, user, delivery_id)
+    ensure_unlocked(db, d.district, d.report_date)
     audit(db, request, "delivery_deleted", user=user, detail=f"#{d.id} {d.facility} {d.report_date}")
     db.delete(d)
     db.commit()

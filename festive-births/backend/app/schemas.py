@@ -240,3 +240,35 @@ class AuditOut(ORM):
     ip_address: str | None
     user_agent: str | None
     detail: str | None
+
+
+# ---------------------------------------------------------------- district sign-off
+class ConfirmIn(BaseModel):
+    """A district declaring a reporting day's data complete. All three declarations must be ticked."""
+
+    report_date: date
+    district: str | None = Field(None, max_length=100)  # superusers name the district; others use their own
+    checked_duplicates: bool
+    verified_complete: bool
+    true_reflection: bool
+
+    @field_validator("checked_duplicates", "verified_complete", "true_reflection")
+    @classmethod
+    def _ticked(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("All three declarations must be ticked.")
+        return v
+
+
+class ReopenIn(BaseModel):
+    district: str = Field(max_length=100)
+    report_date: date
+    reason: str = Field(min_length=10, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 10:
+            raise ValueError("Give the district's reason for reopening (at least 10 characters).")
+        return v

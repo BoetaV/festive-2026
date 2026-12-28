@@ -116,6 +116,29 @@ class Baby(Base):
     delivery: Mapped[Delivery] = relationship(back_populates="babies")
 
 
+class DistrictConfirmation(Base):
+    """A district declaring one reporting day's data complete. While active (not reopened) that
+    district-day is locked. Reopened rows are kept as history."""
+
+    __tablename__ = "district_confirmations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    district: Mapped[str] = mapped_column(String(100), index=True)
+    report_date: Mapped[date] = mapped_column(Date, index=True)
+    confirmed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Snapshot of the district's figures at the moment of confirmation.
+    births: Mapped[int] = mapped_column(Integer, default=0)
+    deliveries: Mapped[int] = mapped_column(Integer, default=0)
+    nil_reports: Mapped[int] = mapped_column(Integer, default=0)
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reopened_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    reopen_reason: Mapped[str | None] = mapped_column(Text)
+
+    confirmed_by: Mapped[User | None] = relationship(foreign_keys=[confirmed_by_id])
+    reopened_by: Mapped[User | None] = relationship(foreign_keys=[reopened_by_id])
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 

@@ -53,7 +53,17 @@ class Settings(BaseSettings):
     # shown. Override with REPORT_DATE_CLOSES='{}' to show both days again.
     report_date_closes: dict[date, datetime] = {date(2026, 12, 25): datetime(2026, 12, 31, 0, 0, tzinfo=SAST)}
 
-    @field_validator("report_date_opens", "report_date_closes")
+    # Districts confirm each reporting day's data as complete by this moment; after it, districts
+    # that have not confirmed show as exceptions on the sign-off report. Default: 16h00 SAST on the
+    # day after the reporting day. Override with CONFIRMATION_DEADLINES='{"2027-01-01": "2027-01-02T12:00"}'.
+    confirmation_deadlines: dict[date, datetime] = {}
+
+    def confirmation_deadline(self, report_date: date) -> datetime:
+        if report_date in self.confirmation_deadlines:
+            return self.confirmation_deadlines[report_date]
+        return datetime.combine(report_date + timedelta(days=1), datetime.min.time(), SAST).replace(hour=16)
+
+    @field_validator("report_date_opens", "report_date_closes", "confirmation_deadlines")
     @classmethod
     def _opens_tz(cls, v: dict[date, datetime]) -> dict[date, datetime]:
         return {d: (t.replace(tzinfo=SAST) if t.tzinfo is None else t) for d, t in v.items()}

@@ -11,7 +11,7 @@ from sqlalchemy import select, text
 from .config import SAST, get_settings
 from .db import SessionLocal
 from .models import Role, User
-from .routers import auth, dashboard, deliveries, reports, security_center, users
+from .routers import auth, dashboard, deliveries, reports, security_center, signoff, users
 from .security import generate_temp_password, hash_password, password_problems
 
 settings = get_settings()
@@ -130,7 +130,7 @@ async def validation_handler(request: Request, exc: RequestValidationError):
     return JSONResponse({"detail": {"field_errors": field_errors}}, status_code=422)
 
 
-for r in (auth, dashboard, deliveries, reports, users, security_center):
+for r in (auth, dashboard, deliveries, reports, users, security_center, signoff):
     app.include_router(r.router)
 
 
