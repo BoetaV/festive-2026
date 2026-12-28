@@ -21,11 +21,15 @@ def new_year_closed(monkeypatch):
 
 def test_default_opening_is_31_december_sast(monkeypatch):
     monkeypatch.delenv("REPORT_DATE_OPENS")
+    monkeypatch.delenv("REPORT_DATE_CLOSES")
     s = Settings(_env_file=None)
-    assert s.report_date_opens == {NEW_YEAR: datetime(2026, 12, 31, 0, 0, tzinfo=SAST)}
+    switch = datetime(2026, 12, 31, 0, 0, tzinfo=SAST)
+    assert s.report_date_opens == {NEW_YEAR: switch} and s.report_date_closes == {XMAS: switch}
     assert s.active_report_dates(datetime(2026, 12, 25, 0, 0, tzinfo=SAST)) == [XMAS]
     assert s.active_report_dates(datetime(2026, 12, 30, 23, 59, tzinfo=SAST)) == [XMAS]
-    assert s.active_report_dates(datetime(2026, 12, 31, 0, 0, tzinfo=SAST)) == [XMAS, NEW_YEAR]
+    # From 00:00 SAST on 31 December only 1 January is open and shown.
+    assert s.active_report_dates(switch) == [NEW_YEAR]
+    assert s.active_report_dates(datetime(2027, 1, 2, tzinfo=SAST)) == [NEW_YEAR]
 
 
 def test_closed_day_hidden_and_refused_everywhere(client, new_year_closed):
@@ -49,3 +53,29 @@ def test_opens_automatically(client, monkeypatch):
     login(client, "12345678")
     assert client.get("/api/meta").json()["report_dates"] == ["2026-12-25", "2027-01-01"]
     assert client.post("/api/deliveries", json=BIRTH).status_code == 201
+
+
+def test_25_december_data_hidden_once_1_january_opens(client, monkeypatch):
+    make_user("12345678", Role.user, **FACILITY)
+    login(client, "12345678")
+    xmas = client.post("/api/deliveries", json={**BIRTH, "report_date": "2026-12-25"}).json()  # twins
+    client.post("/api/deliveries", json={**BIRTH, "babies": [{"gender": "Male", "weight": 3000}]})  # 1 January
+
+    assert client.get("/api/dashboard").json()["kpis"]["total_births"] == 3  # both days open (tests)
+    monkeypatch.setattr(settings, "report_date_closes", {XMAS: datetime.now(timezone.utc) - timedelta(minutes=1)})
+
+    assert client.get("/api/meta").json()["report_dates"] == ["2027-01-01"]
+    assert client.get("/api/dashboard").json()["kpis"]["total_births"] == 1
+    assert client.get("/api/dashboard", params={"report_date": "2026-12-25"}).status_code == 422
+    listed = client.get("/api/deliveries").json()
+    assert listed["total"] == 1 and listed["items"][0]["report_date"] == "2027-01-01"
+    assert client.get(f"/api/deliveries/{xmas['id']}").status_code == 404
+    assert client.post("/api/deliveries", json={**BIRTH, "report_date": "2026-12-25"}).status_code == 422
+
+    import io
+    from openpyxl import load_workbook
+    ws = load_workbook(io.BytesIO(client.get("/api/deliveries/export").content)).active
+    assert ws.max_row - 1 == 1  # the 1 January baby only
+
+    monkeypatch.setattr(settings, "report_date_closes", {})  # REPORT_DATE_CLOSES='{}' brings it back
+    assert client.get("/api/dashboard").json()["kpis"]["total_births"] == 3

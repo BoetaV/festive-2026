@@ -183,7 +183,9 @@ MANAGEABLE_ROLES = {
 
 # ---------------------------------------------------------------- data scoping
 def scope_deliveries(stmt: Select, user: User) -> Select:
-    """Restricts a Delivery query to what the user is allowed to see."""
+    """Restricts a Delivery query to what the user is allowed to see: open reporting days only,
+    within the user's district or facility."""
+    stmt = stmt.where(Delivery.report_date.in_(get_settings().active_report_dates()))
     if user.role in (Role.superuser, Role.province):
         return stmt
     if user.role == Role.admin:
@@ -192,6 +194,8 @@ def scope_deliveries(stmt: Select, user: User) -> Select:
 
 
 def can_access_delivery(user: User, d: Delivery) -> bool:
+    if d.report_date not in get_settings().active_report_dates():
+        return False
     if user.role in (Role.superuser, Role.province):
         return True
     if user.role == Role.admin:

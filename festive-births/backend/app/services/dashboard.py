@@ -11,6 +11,7 @@ from datetime import date
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..config import get_settings
 from ..locations import DISTRICTS, facilities_in
 from ..models import Delivery
 from ..schemas import BIRTH_MODES, TIME_SLOTS
@@ -50,7 +51,9 @@ def filtered_query(
     local_municipality: str | None = None,
     facility: str | None = None,
 ) -> Select:
-    stmt = select(Delivery).options(selectinload(Delivery.babies))
+    # Only open reporting days count (25 December drops out once 1 January opens).
+    stmt = (select(Delivery).options(selectinload(Delivery.babies))
+            .where(Delivery.report_date.in_(get_settings().active_report_dates())))
     if report_date:
         stmt = stmt.where(Delivery.report_date == report_date)
     if district:
@@ -192,4 +195,5 @@ def compute_dashboard(db: Session, stmt: Select, *, district=None, local_municip
 
 
 def last_updated(db: Session):
-    return db.scalar(select(func.max(Delivery.updated_at)))
+    return db.scalar(select(func.max(Delivery.updated_at))
+                     .where(Delivery.report_date.in_(get_settings().active_report_dates())))
