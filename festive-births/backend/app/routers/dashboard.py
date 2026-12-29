@@ -27,6 +27,7 @@ def meta():
         "facilities": LOCATION_DATA["facilities"],
         "facility_types": FACILITY_TYPES,
         "report_dates": get_settings().active_report_dates(),
+        "form_report_dates": get_settings().form_report_dates(),
         "time_slots": TIME_SLOTS,
         "birth_modes": BIRTH_MODES,
         "data_lock_at": get_settings().data_lock_at,

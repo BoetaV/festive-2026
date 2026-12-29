@@ -41,10 +41,24 @@ def test_closed_day_hidden_and_refused_everywhere(client, new_year_closed):
     assert r.status_code == 422 and "report_date" in r.json()["detail"]["field_errors"]
     assert client.post("/api/deliveries", json={**BIRTH, "report_date": "2026-12-25"}).status_code == 201
 
-    for path in ("/api/dashboard", "/api/dashboard/pdf", "/api/dashboard/reporting",
-                 "/api/reports/manual-form", "/api/reports/birth-form"):
+    for path in ("/api/dashboard", "/api/dashboard/pdf", "/api/dashboard/reporting"):
         assert client.get(path, params={"report_date": "2027-01-01"}).status_code == 422, path
     assert client.get("/api/dashboard", params={"report_date": "2026-12-25"}).status_code == 200
+
+
+def test_paper_forms_can_be_printed_before_the_day_opens(client, new_year_closed, monkeypatch):
+    make_user("12345678", Role.user, **FACILITY)
+    login(client, "12345678")
+    meta = client.get("/api/meta").json()
+    assert meta["report_dates"] == ["2026-12-25"]  # capture still closed for 1 January
+    assert meta["form_report_dates"] == ["2026-12-25", "2027-01-01"]
+    for path in ("/api/reports/manual-form", "/api/reports/birth-form"):
+        r = client.get(path, params={"report_date": "2027-01-01"})
+        assert r.status_code == 200 and r.content.startswith(b"%PDF"), path
+    # Once 25 December closes, forms no longer offer it.
+    monkeypatch.setattr(settings, "report_date_closes", {XMAS: datetime.now(timezone.utc) - timedelta(minutes=1)})
+    assert client.get("/api/meta").json()["form_report_dates"] == ["2027-01-01"]
+    assert client.get("/api/reports/birth-form", params={"report_date": "2026-12-25"}).status_code == 422
 
 
 def test_opens_automatically(client, monkeypatch):

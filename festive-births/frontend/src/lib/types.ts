@@ -66,6 +66,8 @@ export interface Meta {
   facilities: Record<string, string[]>
   facility_types: Record<string, string>
   report_dates: string[]
+  /** Days printed paper forms may carry: includes a day that has not opened for capture yet. */
+  form_report_dates?: string[]
   time_slots: string[]
   birth_modes: string[]
   data_lock_at: string | null

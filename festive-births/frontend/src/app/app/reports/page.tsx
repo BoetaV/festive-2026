@@ -177,7 +177,9 @@ const FORM_STEPS = [
   "The district captures only register rows not already captured from a birth form. Keep all originals at the facility for audit.",
 ]
 
-function ManualForm({ meta }: { meta?: Meta }) {
+function ManualForm({ meta: siteMeta }: { meta?: Meta }) {
+  // Paper forms can be printed ahead of a day that has not opened for capture yet.
+  const meta = siteMeta && { ...siteMeta, report_dates: siteMeta.form_report_dates ?? siteMeta.report_dates }
   const { user } = useAuth()
   const isFacility = user?.role === "user"
   const [filters, setFilters] = useState<DashFilters>(EMPTY_FILTERS)

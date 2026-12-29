@@ -76,6 +76,13 @@ class Settings(BaseSettings):
         active = [d for d in opened if d not in self.report_date_closes or now < self.report_date_closes[d]]
         return active or opened[-1:] or self.report_dates[:1]
 
+    def form_report_dates(self, now: datetime | None = None) -> list[date]:
+        """Days that printed paper forms may carry: every day that has not closed yet, including days
+        that have not opened, so facilities without connectivity can print ahead of the day."""
+        now = now or datetime.now(timezone.utc)
+        pending = [d for d in self.report_dates if d not in self.report_date_closes or now < self.report_date_closes[d]]
+        return pending or self.active_report_dates(now)
+
     # From this moment the season's data is read-only: nothing can be captured, edited or deleted
     # and user accounts can't be created, edited or deleted. Viewing, reports and exports keep
     # working, as do sign-in, password changes and account security actions (reset password,
