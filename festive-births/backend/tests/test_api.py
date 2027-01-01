@@ -193,6 +193,14 @@ def test_exports_filter_by_area_and_date(client):
     assert client.get("/api/users/export", params={"facility": "Butterworth Hospital"}).status_code == 422
 
 
+def test_export_times_are_south_african_time():
+    from datetime import datetime, timezone
+    from app.services.exports import sast
+    # Stored in UTC; reported in SAST (UTC+2), like the 22:29 capture that was really 00:29 on 1 January.
+    assert sast(datetime(2026, 12, 31, 22, 29, tzinfo=timezone.utc)) == "2027-01-01 00:29"
+    assert sast(datetime(2026, 12, 31, 22, 29)) == "2027-01-01 00:29"  # naive (SQLite) = UTC
+    assert sast(None) == ""
+
 def test_pdf_lists_every_facility_in_the_selected_area(client):
     from app.db import SessionLocal
     from app.locations import LOCATION_DATA, facilities_in

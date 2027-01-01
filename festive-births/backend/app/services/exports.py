@@ -23,11 +23,17 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import CondPageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from ..models import Delivery, User
+from ..config import SAST
+from ..models import Delivery, User, as_utc
 
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 LOGO = ASSETS / "ecdoh-logo.jpg"
+
+
+def sast(dt: datetime | None) -> str:
+    """A stored (UTC) timestamp as South African time for reports."""
+    return as_utc(dt).astimezone(SAST).strftime("%Y-%m-%d %H:%M") if dt else ""
 
 # ---- ECDoH brand palette (sampled from the campaign artwork) ----
 BRAND = "0B6B3B"                          # Excel header fill
@@ -109,7 +115,7 @@ def deliveries_xlsx(deliveries: Iterable[Delivery]) -> bytes:
     def rows():
         for d in deliveries:
             common = [
-                d.created_at.strftime("%Y-%m-%d %H:%M"), d.report_date, d.time_slot,
+                sast(d.created_at), d.report_date, d.time_slot,
                 d.delivery_time.strftime("%H:%M") if d.delivery_time else "", d.district,
                 d.local_municipality, d.facility, d.facility_type, d.mother_name, d.mother_surname,
                 d.mother_dob, d.mother_age, d.gravidity, d.parity, d.birth_mode,
@@ -135,7 +141,7 @@ def users_xlsx(users: Iterable[User]) -> bytes:
             u.first_name, u.last_name, u.email, u.title, u.designation, u.persal_number, u.mobile_number,
             u.role.value, u.district, u.local_municipality, u.facility, "Yes" if u.is_active else "No",
             "Yes" if u.must_change_password else "No",
-            u.last_login_at.strftime("%Y-%m-%d %H:%M") if u.last_login_at else "",
+            sast(u.last_login_at),
         ]
         for u in users
     )
@@ -299,7 +305,7 @@ def dashboard_pdf(dash: dict, title: str, generated_by: str, filters: dict) -> b
         shown.pop("Sub-district", None)  # implied by the facility; keeps the pill on one line
     filt = " · ".join(v.strftime("%d %B %Y") if hasattr(v, "strftime") else str(v)
                       for v in shown.values()) or "All districts · all reporting days"
-    generated = f"Generated {datetime.now():%d %B %Y %H:%M} by {generated_by}"
+    generated = f"Generated {datetime.now(SAST):%d %B %Y %H:%M} by {generated_by}"
     left_w = PAGE_W - 2 * MARGIN - 75 * mm  # width available left of the disc
 
     def first_page(c, doc_):
