@@ -26,7 +26,8 @@ def meta():
         "municipalities": LOCATION_DATA["municipalities"],
         "facilities": LOCATION_DATA["facilities"],
         "facility_types": FACILITY_TYPES,
-        "report_dates": get_settings().active_report_dates(),
+        "report_dates": get_settings().visible_report_dates(),  # days that can be viewed
+        "capture_report_dates": get_settings().active_report_dates(),  # days open for capture
         "form_report_dates": get_settings().form_report_dates(),
         "time_slots": TIME_SLOTS,
         "birth_modes": BIRTH_MODES,
@@ -37,7 +38,7 @@ def meta():
 
 def _check_filters(district: str | None, local_municipality: str | None, facility: str | None,
                    report_date: date | None = None) -> None:
-    if report_date and report_date not in get_settings().active_report_dates():
+    if report_date and report_date not in get_settings().visible_report_dates():
         raise HTTPException(422, {"field_errors": {"report_date": "Not an open reporting day."}})
     if not is_valid_location(district, local_municipality, facility):
         raise HTTPException(422, {"field_errors": {"facility": "Location hierarchy is invalid."}})
@@ -111,7 +112,7 @@ def reporting_compliance(
     """Per facility and time slot: births reported, NIL reported or nothing yet. Signed-in users only;
     district users see their district and facility users their own facility."""
     settings = get_settings()
-    if report_date and report_date not in settings.active_report_dates():
+    if report_date and report_date not in settings.visible_report_dates():
         raise HTTPException(422, {"field_errors": {"report_date": "Not a reporting day for this season."}})
     if user.role == Role.admin:
         if district and district != user.district:
@@ -119,5 +120,5 @@ def reporting_compliance(
         district = user.district
     elif user.role == Role.user:
         district, local_municipality, facility = user.district, user.local_municipality, user.facility
-    return compute_reporting(db, report_date or default_report_date(settings.active_report_dates()),
+    return compute_reporting(db, report_date or default_report_date(settings.visible_report_dates()),
                              district=district, local_municipality=local_municipality, facility=facility)

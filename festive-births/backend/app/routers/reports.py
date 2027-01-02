@@ -9,11 +9,14 @@ from ..db import get_db
 from ..locations import FACILITY_TYPES, LOCATION_DATA, is_valid_location
 from ..models import Baby, Delivery, Role, User
 from ..schemas import AbnormalWeightRow, NilReportRow
-from ..security import any_user, audit, scope_deliveries
+from ..security import any_user, audit, require_roles, scope_deliveries
 from ..services.dashboard import weight_band
+from ..services.management import compute_management
+from ..services.management_pdf import management_pdf
 from ..services.manual_form import birth_form_pdf, manual_form_pdf
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
+manager = require_roles(Role.superuser, Role.province, Role.admin)
 
 
 @router.get("/abnormal-weights", response_model=list[AbnormalWeightRow])
@@ -112,6 +115,34 @@ def manual_form(
     prefill = _form_prefill(user, report_date, district, local_municipality, facility)
     pdf = manual_form_pdf(**prefill, facility_type=FACILITY_TYPES.get(prefill["facility"] or ""), rows=rows)
     return _pdf_response(db, request, user, pdf, "export_manual_form", "manual_submission_form", prefill)
+
+
+@router.get("/management-pdf")
+def management_report(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(manager),
+    district: str | None = None,
+    local_municipality: str | None = None,
+):
+    """Festive Season Management Report: every reporting day compared, observations, data quality and
+    recommendations. Province and superusers choose the area; district users get their own district."""
+    if user.role == Role.admin:
+        if district and district != user.district:
+            local_municipality = None
+        district = user.district
+    if local_municipality and not district:
+        raise HTTPException(422, {"field_errors": {"district": "Choose the district of this sub-district."}})
+    if not is_valid_location(district, local_municipality, None):
+        raise HTTPException(422, {"field_errors": {"local_municipality": "Location hierarchy is invalid."}})
+    data = compute_management(db, district=district, local_municipality=local_municipality)
+    pdf = management_pdf(data, f"{user.full_name} ({user.persal_number})")
+    where = local_municipality or district or "Eastern Cape"
+    audit(db, request, "export_management_pdf", user=user, detail=where)
+    db.commit()
+    slug = where.replace(" ", "-")
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="management_report_{slug}.pdf"'})
 
 
 @router.get("/birth-form")

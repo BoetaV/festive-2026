@@ -112,7 +112,12 @@ def test_status_for_province_lists_all_districts(client, capture, monkeypatch):
     s = client.get("/api/signoff", params={"report_date": DAY}).json()
     assert s["total"] == len(DISTRICTS) == 8 and s["confirmed_count"] == 1
     assert [d["district"] for d in s["districts"]] == DISTRICTS
-    assert s["deadline"].startswith("2027-01-02T16:00") and s["deadline_passed"] is False
+    assert s["deadline"].startswith("2027-01-02T16:00")
+    # The real deadline may already be behind us; pin it to the future so the result doesn't depend on today.
+    monkeypatch.setattr(settings, "confirmation_deadlines",
+                        {date(2027, 1, 1): datetime.now(timezone.utc) + timedelta(days=1)})
+    s = client.get("/api/signoff", params={"report_date": DAY}).json()
+    assert s["deadline_passed"] is False
     assert not any(d["overdue"] for d in s["districts"])
     amathole = next(d for d in s["districts"] if d["district"] == "Amathole DM")
     assert amathole["confirmed_by"] and amathole["current_births"] == 2 and not amathole["changed_since_confirmation"]

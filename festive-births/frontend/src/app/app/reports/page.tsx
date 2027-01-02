@@ -3,7 +3,7 @@
 import { useState } from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { BabyIcon, ClipboardListIcon, FileSpreadsheetIcon, FileTextIcon, PrinterIcon, UsersIcon, WifiOffIcon } from "lucide-react"
+import { BabyIcon, ClipboardListIcon, FileSpreadsheetIcon, FileTextIcon, LightbulbIcon, PrinterIcon, UsersIcon, WifiOffIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { PageHeader } from "@/components/page-header"
 import { SignoffStatusCard } from "@/components/signoff/signoff-status"
 import { download, qs } from "@/lib/api"
-import { can, useAuth } from "@/lib/auth"
+import { can, hasRole, useAuth } from "@/lib/auth"
 import { fmtDate, fmtDateTime, fmtNum } from "@/lib/format"
 import type { Meta } from "@/lib/types"
 
@@ -156,6 +156,24 @@ function Exports({ meta }: { meta?: Meta }) {
         </CardHeader>
         <CardContent><Button variant="outline" onClick={() => run(`/api/deliveries/export${qs({ ...filters })}`, "festive_births.xlsx")}>Download Excel</Button></CardContent>
       </Card>
+      {hasRole(user, "superuser", "province", "admin") && (
+        <Card className="lg:col-span-3 border-primary/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><LightbulbIcon className="size-4" /> Management report: all reporting days</CardTitle>
+            <CardDescription>
+              Compares {(meta?.report_dates ?? []).map((d) => fmtDate(d, { dateStyle: "long" })).join(" and ") || "the reporting days"} for
+              the selected district or sub-district: key figures, what the data shows, data quality and timeliness, district
+              confirmation, and recommendations for real-time reporting at facility level. The facility and day filters do not apply.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => run(`/api/reports/management-pdf${qs({ district: filters.district, local_municipality: filters.local_municipality })}`,
+              `management_report_${(filters.local_municipality || filters.district || "Eastern Cape").replaceAll(" ", "-")}.pdf`)}>
+              Generate management report
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       {can.exportUsers(user) && (
         <Card>
           <CardHeader>

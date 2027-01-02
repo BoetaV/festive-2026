@@ -65,7 +65,10 @@ export interface Meta {
   municipalities: Record<string, string[]>
   facilities: Record<string, string[]>
   facility_types: Record<string, string>
+  /** Days whose records can be viewed (a closed day stays visible, read-only). */
   report_dates: string[]
+  /** Days open for capture, editing and confirmation. */
+  capture_report_dates?: string[]
   /** Days printed paper forms may carry: includes a day that has not opened for capture yet. */
   form_report_dates?: string[]
   time_slots: string[]

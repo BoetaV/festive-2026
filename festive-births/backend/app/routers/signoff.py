@@ -21,22 +21,23 @@ confirmer = require_roles(Role.superuser, Role.admin)
 reopener = require_roles(Role.superuser, Role.province)
 
 
-def _open_day(report_date: date) -> None:
-    if report_date not in get_settings().active_report_dates():
+def _open_day(report_date: date, *, for_capture: bool = False) -> None:
+    s = get_settings()
+    if report_date not in (s.active_report_dates() if for_capture else s.visible_report_dates()):
         raise HTTPException(422, {"field_errors": {"report_date": "Not an open reporting day."}})
 
 
 @router.get("")
 def status(db: Session = Depends(get_db), user: User = Depends(any_user), report_date: date | None = None):
     """Sign-off status per district. Province and superusers see all 8; others their own district."""
-    day = report_date or default_report_date(get_settings().active_report_dates())
+    day = report_date or default_report_date(get_settings().visible_report_dates())
     _open_day(day)
     return signoff_status(db, day, visible_districts(user))
 
 
 @router.post("/confirm", status_code=201)
 def confirm(body: ConfirmIn, request: Request, db: Session = Depends(get_db), user: User = Depends(confirmer)):
-    _open_day(body.report_date)
+    _open_day(body.report_date, for_capture=True)  # a closed (read-only) day can't be confirmed
     if user.role == Role.admin:
         district = user.district  # districts confirm their own data only
     else:

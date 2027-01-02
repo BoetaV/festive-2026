@@ -47,10 +47,10 @@ class Settings(BaseSettings):
     # dashboard) until this moment, so nobody captures against the wrong day. Days not listed are
     # always open. Override with REPORT_DATE_OPENS='{"2027-01-01": "2026-12-31T00:00"}' (SAST).
     report_date_opens: dict[date, datetime] = {date(2027, 1, 1): datetime(2026, 12, 31, 0, 0, tzinfo=SAST)}
-    # A reporting day listed here is hidden from this moment on: its records drop out of the
-    # dashboard, PDF, lists, reports and exports, and it can no longer be captured or edited. The
-    # data stays in the database. 25 December closes when 1 January opens, so only 1 January is
-    # shown. Override with REPORT_DATE_CLOSES='{}' to show both days again.
+    # A reporting day listed here is closed for capture from this moment on: it stays visible on the
+    # dashboard, PDF, lists, reports and exports, but is read-only (nothing can be captured, edited or
+    # deleted on it). 25 December closes when 1 January opens, so nobody captures a New Year birth
+    # against Christmas Day. Override with REPORT_DATE_CLOSES='{}' to reopen every day for capture.
     report_date_closes: dict[date, datetime] = {date(2026, 12, 25): datetime(2026, 12, 31, 0, 0, tzinfo=SAST)}
 
     # Districts confirm each reporting day's data as complete by this moment; after it, districts
@@ -68,9 +68,15 @@ class Settings(BaseSettings):
     def _opens_tz(cls, v: dict[date, datetime]) -> dict[date, datetime]:
         return {d: (t.replace(tzinfo=SAST) if t.tzinfo is None else t) for d, t in v.items()}
 
+    def visible_report_dates(self, now: datetime | None = None) -> list[date]:
+        """Reporting days whose records are shown: every day that has opened, closed or not."""
+        now = now or datetime.now(timezone.utc)
+        opened = [d for d in self.report_dates if d not in self.report_date_opens or now >= self.report_date_opens[d]]
+        return opened or self.report_dates[:1]
+
     def active_report_dates(self, now: datetime | None = None) -> list[date]:
-        """Reporting days that are open right now: selectable, and the only days whose records are
-        shown anywhere. Never empty: falls back to the last day that has opened."""
+        """Reporting days open for capture right now. Never empty: falls back to the last day that
+        has opened."""
         now = now or datetime.now(timezone.utc)
         opened = [d for d in self.report_dates if d not in self.report_date_opens or now >= self.report_date_opens[d]]
         active = [d for d in opened if d not in self.report_date_closes or now < self.report_date_closes[d]]

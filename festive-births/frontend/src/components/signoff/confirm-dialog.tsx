@@ -24,7 +24,7 @@ export function ConfirmDialog({ open, onClose, meta, user, onDone }: {
   user: User
   onDone: () => void
 }) {
-  const dates = meta?.report_dates ?? []
+  const dates = meta?.capture_report_dates ?? meta?.report_dates ?? []
   const [reportDate, setReportDate] = useState(dates[dates.length - 1] ?? "")
   const [district, setDistrict] = useState(user.role === "admin" ? (user.district ?? "") : "")
   const [checks, setChecks] = useState(NO_CHECKS)

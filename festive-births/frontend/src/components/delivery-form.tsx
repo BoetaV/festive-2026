@@ -182,7 +182,7 @@ export function DeliveryForm({ initial }: { initial?: Delivery }) {
             <NativeSelect
               value={f.report_date}
               placeholder="Select reporting day"
-              options={(meta?.report_dates ?? []).map((d) => ({ value: d, label: fmtDate(d, { dateStyle: "full" }) }))}
+              options={(meta?.capture_report_dates ?? meta?.report_dates ?? []).map((d) => ({ value: d, label: fmtDate(d, { dateStyle: "full" }) }))}
               aria-invalid={!!err("report_date")}
               onChange={(e) => set("report_date", e.target.value)}
             />

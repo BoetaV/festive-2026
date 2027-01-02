@@ -48,7 +48,10 @@ export default function DeliveriesPage() {
   const [showConfirm, setShowConfirm] = useState(false)
   const { data: signoff, mutate: refreshSignoff } = useSignoff(meta?.report_dates ?? [])
   const confirmations = (signoff ?? []).flatMap((s) => s.districts.filter((d) => d.confirmed).map((d) => ({ ...d, report_date: s.report_date })))
-  const isLocked = (d: Delivery) => confirmations.some((c) => c.district === d.district && c.report_date === d.report_date)
+  const captureDates = meta?.capture_report_dates ?? meta?.report_dates ?? []
+  // Locked when the district confirmed that day, or the day is closed for capture (read-only).
+  const isLocked = (d: Delivery) => !captureDates.includes(d.report_date)
+    || confirmations.some((c) => c.district === d.district && c.report_date === d.report_date)
   const ownLocks = user?.district ? confirmations.filter((c) => c.district === user.district) : []
   const canConfirm = hasRole(user, "admin", "superuser") && !user?.data_locked
 
@@ -184,7 +187,7 @@ export default function DeliveriesPage() {
                   <TableCell className="text-sm text-muted-foreground">{d.captured_by_name ?? "–"}</TableCell>
                   <TableCell>
                     {editable && isLocked(d) && (
-                      <div className="flex justify-end" title="Confirmed by the district and locked">
+                      <div className="flex justify-end" title="Locked: confirmed by the district, or the day is closed for capture">
                         <LockIcon className="size-4 text-muted-foreground" aria-label="Locked" />
                       </div>
                     )}

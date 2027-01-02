@@ -51,9 +51,9 @@ def filtered_query(
     local_municipality: str | None = None,
     facility: str | None = None,
 ) -> Select:
-    # Only open reporting days count (25 December drops out once 1 January opens).
+    # Only reporting days that have opened count.
     stmt = (select(Delivery).options(selectinload(Delivery.babies))
-            .where(Delivery.report_date.in_(get_settings().active_report_dates())))
+            .where(Delivery.report_date.in_(get_settings().visible_report_dates())))
     if report_date:
         stmt = stmt.where(Delivery.report_date == report_date)
     if district:
@@ -196,4 +196,4 @@ def compute_dashboard(db: Session, stmt: Select, *, district=None, local_municip
 
 def last_updated(db: Session):
     return db.scalar(select(func.max(Delivery.updated_at))
-                     .where(Delivery.report_date.in_(get_settings().active_report_dates())))
+                     .where(Delivery.report_date.in_(get_settings().visible_report_dates())))

@@ -20,7 +20,11 @@ def active_confirmation(db: Session, district: str, report_date: date) -> Distri
 
 
 def ensure_unlocked(db: Session, district: str | None, report_date: date | None) -> None:
-    """Refuses (423) any change to a district-day the district has confirmed as complete."""
+    """Refuses (423) any change to a district-day the district has confirmed as complete, and any change
+    on a reporting day that is closed for capture (read-only)."""
+    if report_date and report_date not in get_settings().active_report_dates():
+        raise HTTPException(423, f"{report_date.strftime('%d %B %Y')} is closed for capture. Its data can be "
+                                 "viewed and exported but no longer changed.")
     if not district or not report_date:
         return
     c = active_confirmation(db, district, report_date)
